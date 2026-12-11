@@ -6,7 +6,8 @@
   <meta http-equiv="X-UA-Compatible" content="IE=Edge" />
   <title>Template Paste</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="taskpane.css?v=11.2" />
+  <script src="license.js?v=1" data-produk="template"></script>
+  <link rel="stylesheet" href="taskpane.css?v=13.3" />
 </head>
 <body>
 <div class="app">
@@ -23,34 +24,81 @@
 
   <div id="notInWord" class="banner hidden">Mode pratinjau di browser — buka lewat Word untuk menyisipkan ke dokumen.</div>
 
-  <!-- ============ TEMPEL KESELURUHAN ============ -->
-  <main id="tab-whole" class="panel">
-    <div class="journalbar">
-      <label for="journalSelectWhole">Jurnal</label>
-      <select id="journalSelectWhole"></select>
-    </div>
-    <p class="hint">Salin seluruh naskah sekali saja (Ctrl+A, Ctrl+C), lalu tempel di sini. Isi dipecah otomatis menurut judul bagian (Heading 1, huruf KAPITAL) dan disiapkan ke tiap bagian.</p>
-    <div class="drop whole-drop" id="wholeDrop" contenteditable="true" spellcheck="false">Klik di sini lalu tekan Ctrl+V (⌘V) untuk menempel seluruh artikel</div>
-    <div id="wholeResult"></div>
-    <div class="footer-actions" id="wholeActions" hidden>
-      <button class="btn primary" id="wholeInsert">Sisipkan semua ke dokumen</button>
-      <button class="btn ghost" id="wholeReview" title="Lihat dan ubah hasil deteksi tiap bagian">Periksa di Tempel bagian</button>
-      <button class="btn ghost" id="wholeClear">Kosongkan tempelan</button>
-    </div>
-    <div class="tidy-card">
-      <div class="tidy-title">Rapikan semua bagian di dokumen</div>
-      <p class="hint m0">Terapkan format template ke isi yang sudah ada di dokumen, semua bagian sekaligus: sub-heading, kutipan, caption, tabel, rumus, dan referensi (referensi ganda dihapus).</p>
-      <button class="btn" id="tidyAll">Rapikan semua</button>
-      <div id="tidyResult"></div>
-    </div>
+  <!-- ============ TEMPLATING ============ -->
+  <main id="tab-gen" class="panel hidden">
+    <section class="feature gen-card">
+      <div class="feature-title">Jadikan dokumen berformat template</div>
+      <p class="hint m0">Naskah yang sedang terbuka di Word dibaca dan dicek kelengkapannya, lalu dibuatkan <b>dokumen Word baru</b> berformat template (JEPSI, IJOBER, atau jurnal tambahan Anda), lengkap dengan bookmark dan tautan sitasi ke daftar pustaka. Naskah asli tidak diubah. Isian yang tidak ada di naskah bisa diisi manual; bila dikosongkan, dipakai data contoh.</p>
+      <div class="journalbar gen-journal">
+        <label for="genJournal">Template</label>
+        <select id="genJournal"></select>
+      </div>
+      <details class="gaddj" id="ajBox">
+        <summary>+ Tambah jurnal dari file contoh</summary>
+        <p class="hint m0">Untuk jurnal yang tata letaknya sama dengan JEPSI atau IJOBER, tetapi header, logo, nama jurnal, DOI, atau judul bagiannya berbeda. Unggah <b>satu naskah copyedit (final)</b> jurnal tersebut; add-in mengambil header, footer, logo, gaya, dan judul bagiannya.</p>
+        <label class="ajrow">Tata letak dasar
+          <select id="ajLayout">
+            <option value="jepsi">Seperti JEPSI — judul di tengah, tabel ARTICLE INFO / ABSTRACT, To cite</option>
+            <option value="ijober">Seperti IJOBER — judul bagian bernomor, tanggal dd.mm.yyyy</option>
+          </select>
+        </label>
+        <div class="gen-src">
+          <span class="gen-src-lbl">Contoh:</span> <b id="ajSrcName">belum dipilih</b>
+          <button type="button" class="linkbtn" id="ajPick">pilih file .docx…</button>
+          <button type="button" class="linkbtn hidden" id="ajUseOpen">pakai dokumen terbuka</button>
+          <input type="file" id="ajFile" class="hidden" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+        </div>
+        <div class="btnrow"><button class="btn small" id="ajRead">Baca contoh</button></div>
+        <div id="ajOut"></div>
+      </details>
+      <div id="genCustomList"></div>
+      <div class="gen-src" id="genSrc">
+        <span class="gen-src-lbl">Naskah:</span> <b id="genSrcName">dokumen yang sedang terbuka</b>
+        <button type="button" class="linkbtn" id="genPick">pakai file .docx lain…</button>
+        <button type="button" class="linkbtn hidden" id="genUseOpen">pakai dokumen terbuka</button>
+        <input type="file" id="genFile" class="hidden" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" id="genCheck">Periksa naskah</button>
+      </div>
+      <div id="genCheckOut"></div>
+      <div class="btnrow gen-go hidden" id="genGoRow">
+        <button class="btn primary" id="genRun">Buat dokumen Word</button>
+      </div>
+      <div id="genResult"></div>
+    </section>
   </main>
 
-  <!-- ============ TEMPEL BAGIAN ============ -->
-  <main id="tab-paste" class="panel hidden">
+  <!-- ============ TEMPEL & RAPIKAN ============ -->
+  <main id="tab-paste" class="panel">
     <div class="journalbar">
       <label for="journalSelect">Jurnal</label>
       <select id="journalSelect"></select>
     </div>
+
+    <!-- 1. sekali tempel untuk seluruh artikel -->
+    <section class="feature" id="wholeCard">
+      <div class="feature-title"><span class="num">1</span>Tempel seluruh artikel</div>
+      <p class="hint m0">Salin seluruh naskah sekali saja (Ctrl+A, Ctrl+C), lalu tempel di sini. Isi dipecah otomatis menurut judul bagian (Heading 1, huruf KAPITAL) dan disiapkan ke tiap bagian di bawah.</p>
+      <div class="drop whole-drop" id="wholeDrop" contenteditable="true" spellcheck="false">Klik di sini lalu tekan Ctrl+V (⌘V) untuk menempel seluruh artikel</div>
+      <div id="wholeResult"></div>
+      <div class="btnrow" id="wholeActions" hidden>
+        <button class="btn primary" id="wholeInsert">Sisipkan semua ke dokumen</button>
+        <button class="btn ghost" id="wholeReview" title="Lihat dan ubah hasil deteksi tiap bagian">Periksa per bagian ↓</button>
+        <button class="btn ghost" id="wholeClear">Kosongkan tempelan</button>
+      </div>
+    </section>
+
+    <!-- 2. rapikan seluruh dokumen -->
+    <section class="feature tidy-card" id="tidyCard">
+      <div class="feature-title"><span class="num">2</span>Rapikan seluruh dokumen</div>
+      <p class="hint m0">Terapkan format template ke isi yang sudah ada di dokumen, semua bagian sekaligus: judul bagian, sub-heading, paragraf, caption, tabel, rumus, dan referensi (referensi ganda dihapus). Untuk VOICE juga judul artikel, abstrak (latar ungu, label bold), header & footer, dan garis-garis ungu template.</p>
+      <button class="btn" id="tidyAll">Rapikan seluruh dokumen</button>
+      <div id="tidyResult"></div>
+    </section>
+
+    <!-- 3. per bagian -->
+    <div class="feature-title sub" id="perSection"><span class="num">3</span>Tempel &amp; rapikan per bagian</div>
     <div class="modebar">
       <span class="lbl">Sisipkan di</span>
       <div class="seg" id="modeSeg">
@@ -160,13 +208,13 @@
 
   <!-- ============ MENU KANAN (gaya Paperpal) ============ -->
   <nav class="rail" role="tablist" aria-label="Menu Template Paste">
-    <button role="tab" class="tab active" data-tab="whole" data-title="Tempel keseluruhan" title="Tempel seluruh artikel sekaligus">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="13" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 7.5h7M7 10.5h7M7 13.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M19.5 7v13.5H8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="long">Tempel keseluruhan</span>
+    <button role="tab" class="tab" data-tab="gen" data-title="Templating" title="Buat dokumen berformat template dari file naskah">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 3v18h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 9h5M9 12h6M9 15h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M18 15.5l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z" fill="currentColor"/></svg>
+      <span>Templating</span>
     </button>
-    <button role="tab" class="tab" data-tab="paste" data-title="Tempel bagian" title="Tempel isi artikel per bagian">
+    <button role="tab" class="tab active" data-tab="paste" data-title="Tempel &amp; Rapikan" title="Tempel seluruh artikel atau per bagian, dan rapikan dokumen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 5.5H6.5A1.5 1.5 0 0 0 5 7v12.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V7a1.5 1.5 0 0 0-1.5-1.5H15" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 11h7M8.5 14h7M8.5 17h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <span>Tempel bagian</span>
+      <span class="long">Tempel &amp; Rapikan</span>
     </button>
     <button role="tab" class="tab" data-tab="words" data-title="Hitung kata" title="Hitung kata & batas jurnal">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V9M10 19V5M15 19v-7M20 19v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 21h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -208,10 +256,14 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="math.js?v=11.2"></script>
-  <script src="engine.js?v=11.2"></script>
-  <script src="check.js?v=11.2"></script>
-  <script src="word-ops.js?v=11.2"></script>
-  <script src="taskpane.js?v=11.2"></script>
+  <script src="vendor/jszip.min.js?v=3.10.1"></script>
+  <script src="math.js?v=13.3"></script>
+  <script src="engine.js?v=13.3"></script>
+  <script src="check.js?v=13.3"></script>
+  <script src="word-ops.js?v=13.3"></script>
+  <script src="meta.js?v=13.3"></script>
+  <script src="docgen.js?v=13.3"></script>
+  <script src="skeleton.js?v=13.3"></script>
+  <script src="taskpane.js?v=13.3"></script>
 </body>
 </html>

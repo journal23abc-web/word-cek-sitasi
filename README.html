@@ -1,7 +1,9 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Template Paste</title><style>body{font-family:Segoe UI,system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;line-height:1.55;color:#1d232b}code,pre{background:#f2f4f7;border-radius:4px}pre{padding:10px;overflow:auto}code{padding:1px 4px}table{border-collapse:collapse;font-size:14px}td,th{border:1px solid #dde1e6;padding:4px 8px;text-align:left}</style></head><body><h1>Template Paste — Add-in Word</h1>
 <p>Tempel isi artikel per bagian (Introduction, Method, Results and Discussion, Conclusion, References, …), lalu add-in menyesuaikan formatnya dengan template jurnal secara otomatis:</p>
 <ul>
-<li><strong>Tempel keseluruhan</strong>: salin seluruh naskah sekali (Ctrl+A, Ctrl+C), tempel sekali, dan isinya otomatis dipecah ke ABSTRACT, INTRODUCTION, METHOD, … REFERENCES menurut judul bagian (Heading 1, huruf KAPITAL; boleh bernomor seperti &quot;1. INTRODUCTION&quot; atau &quot;IV. METHOD&quot;). Judul, penulis, dan afiliasi di awal naskah dilewati; tabel halaman depan (Article info | Abstract) dibaca; RESULTS dan DISCUSSION yang terpisah digabung ke RESULTS AND DISCUSSION sebagai sub-heading; judul KAPITAL lain di badan artikel (mis. LITERATURE REVIEW) dijadikan sub-heading, sedangkan bagian penutup yang tidak ada di template (Conflict of Interest, Funding, Appendix, …) dilewati. Hasilnya bisa diperiksa dan diubah di <strong>Tempel bagian</strong> sebelum disisipkan</li>
+<li><strong>Templating</strong> (menu paling atas): buka naskah penulis di Word, lalu add-in <strong>membaca dokumen yang sedang terbuka</strong> (tanpa upload), <strong>memeriksa kelengkapannya</strong>, dan membuat <strong>dokumen Word baru berformat template</strong> (saat ini <strong>JEPSI</strong> dan <strong>IJOBER</strong>). Naskah asli tidak diubah. Yang dicek: judul, penulis, afiliasi/instansi, e-mail korespondensi, abstrak, keywords, serta bagian INTRODUCTION, METHOD, RESULTS AND DISCUSSION, CONCLUSION, AUTHOR CONTRIBUTION STATEMENT, AI DISCLOSURE STATEMENT, dan REFERENCES. Isian yang ditemukan bisa diubah; yang tidak ada bisa diisi manual (daftar penulis &amp; instansi yang ditempel dipisah otomatis); bila tetap kosong, dipakai <strong>data contoh</strong>. Data redaksi (riwayat artikel, volume/nomor, halaman, DOI) tidak dicek: dipakai bila ada di naskah, selebihnya data contoh. <em>To cite this article</em> disusun otomatis (APA 7) dari penulis dan judul</li>
+<li><strong>Tempel &amp; Rapikan</strong> (menu kedua) berisi tiga langkah berurutan: <strong>1. Tempel seluruh artikel</strong>, <strong>2. Rapikan seluruh dokumen</strong>, <strong>3. Tempel &amp; rapikan per bagian</strong></li>
+<li><strong>Tempel seluruh artikel</strong>: salin seluruh naskah sekali (Ctrl+A, Ctrl+C), tempel sekali, dan isinya otomatis dipecah ke ABSTRACT, INTRODUCTION, METHOD, … REFERENCES menurut judul bagian (Heading 1, huruf KAPITAL; boleh bernomor seperti &quot;1. INTRODUCTION&quot; atau &quot;IV. METHOD&quot;). Judul, penulis, dan afiliasi di awal naskah dilewati; tabel halaman depan (Article info | Abstract) dibaca; RESULTS dan DISCUSSION yang terpisah digabung ke RESULTS AND DISCUSSION sebagai sub-heading; judul KAPITAL lain di badan artikel (mis. LITERATURE REVIEW) dijadikan sub-heading, sedangkan bagian penutup yang tidak ada di template (Conflict of Interest, Funding, Appendix, …) dilewati. Hasilnya bisa diperiksa dan diubah di kartu per bagian (langkah 3) sebelum disisipkan</li>
 <li><strong>Font, ukuran, perataan, spasi sebelum/sesudah, spasi baris</strong> untuk tiap jenis paragraf</li>
 <li><strong>Deteksi sub-heading otomatis</strong> (kalimat pendek tanpa titik, teks bold, heading dari Google Docs/ChatGPT, heading bernomor seperti <code>2.1</code>) → dibuat bold sesuai template. Di Results and Discussion, <em>Results</em> dan <em>Discussion</em> jadi tingkat 2, sub-judul di bawahnya tingkat 3</li>
 <li><strong>Referensi</strong>: hanging indent sesuai template, gaya <strong>APA</strong> atau <strong>IEEE bernomor</strong> ([1] …). Italic otomatis (APA: nama jurnal + volume / judul buku; IEEE: nama jurnal / judul buku) bila tempelan tidak membawa italic, DOI jadi hyperlink (APA) atau dibiarkan &quot;doi: …&quot; (IEEE), baris terputus dari PDF disambung</li>
@@ -10,7 +12,7 @@
 <li><strong>Abstrak</strong>: kartu ABSTRACT mengganti teks di kotak abstrak (bukan menambah). Abstrak terstruktur (<em>Purpose – / Methodology – / Findings – …</em>) dikenali otomatis dari tempelan (juga <em>Design/methodology/approach:</em>, <em>Tujuan:</em>, dll.); labelnya dibuat <strong>bold</strong> dan pemisahnya diseragamkan sesuai template. Abstrak satu paragraf diformat sesuai ukuran dan perataan template. Baris <em>Keywords</em> di tempelan dilewati. Abstrak lama bisa dikembalikan, dan jumlah kata dibandingkan dengan batas abstrak jurnal</li>
 <li><strong>Cek kesesuaian</strong> (tab <strong>Cek</strong>): mencocokkan <em>To cite this article</em>, baik di badan dokumen, tabel, maupun footer, dengan artikelnya. Yang dicek: penulis (nama, urutan, inisial), judul, nama jurnal, volume/nomor, tahun, halaman (dibandingkan dengan nomor halaman awal dokumen), DOI (format, kelengkapan, kecocokan vX iY dan DOI di header), serta tanda baca (titik ganda, spasi ganda, placeholder). Juga memeriksa <strong>article history</strong>: tanggal terbaca dan valid, urutan Received ≤ Revised ≤ Accepted, dan jarak Received → Accepted <strong>maks. 3 bulan</strong> (bisa diubah per jurnal), tidak melewati bulan terbit, serta tanggal di masa depan. Selain itu memeriksa header/footer (placeholder &quot;Author&quot;, &quot;Title…&quot;, &quot;XXXX&quot;; running head penulis dan judul; nama jurnal) dan batas kata</li>
 <li><strong>Hapus isi bagian</strong>: kosongkan seluruh isi satu bagian di dokumen (atau semua bagian sekaligus) dengan judul bagian tetap ada, misalnya untuk mengganti Introduction dengan versi baru. Ada konfirmasi dan tombol <strong>Kembalikan isi yang dihapus</strong> (selama panel masih terbuka), dan Ctrl+Z tetap bisa dipakai</li>
-<li><strong>Rapikan semua</strong> (di menu Tempel keseluruhan): rapikan semua bagian di dokumen sekaligus, dengan ringkasan per bagian</li>
+<li><strong>Rapikan seluruh dokumen</strong> (langkah 2 di menu Tempel &amp; Rapikan): rapikan semua bagian di dokumen sekaligus, dengan ringkasan per bagian. Untuk <strong>VOICE</strong> juga: judul artikel dan garis ungu di atasnya, header &amp; footer (halaman 1 dan 2 dst.), abstrak dirapikan (latar ungu muda, label <em>Purpose – …</em> bold, teks hitam 10 pt), judul KAPITAL lain di dalam Introduction–Discussion dijadikan sub-heading, dan baris kosong sebelum judul bagian dilengkapi</li>
 <li><strong>Referensi ganda dihapus</strong> saat Rapikan di bagian References: dikenali dari teks yang sama (walau beda huruf besar/tanda baca/DOI vs tanpa DOI), DOI yang sama, atau penulis pertama + tahun sama dengan isi ≥ 85% mirip. Yang dipertahankan versi yang lebih lengkap (ber-DOI). Pada gaya <strong>IEEE bernomor</strong>, yang pertama dipertahankan, nomor referensi diurutkan ulang, dan <strong>sitasi [n] di badan artikel (termasuk tabel) ikut disesuaikan</strong>, misalnya [1], [3] → [1] dan [2]–[4] → [1]–[3]</li>
 <li><strong>Rapikan isi yang ada</strong>: terapkan format template ke paragraf yang sudah terlanjur ditempel manual (italic tidak diubah), <strong>termasuk tabel</strong> di bagian itu: garis vertikal dihapus, garis gaya APA (atas, bawah judul kolom, bawah tabel), font &amp; ukuran tabel, judul kolom bold, perataan sel. Baris rumus yang masih berupa teks juga diubah menjadi persamaan Word</li>
 <li><strong>Kutipan langsung</strong> (mis. kutipan wawancara “…” Guru, S1) dikenali dan diformat sesuai APA 7 (lihat di bawah)</li>
@@ -69,13 +71,36 @@
 <ol>
 <li>Buka naskah template jurnal (yang sudah ada judul INTRODUCTION, METHOD, dst., atau masih kosong pun bisa).</li>
 <li>Klik <strong>Template Paste</strong> di tab Home, lalu pilih jurnalnya di menu <strong>Jurnal</strong>.</li>
-<li><strong>Cara cepat</strong>: di menu <strong>Tempel keseluruhan</strong>, klik kotak bergaris putus-putus lalu tekan <strong>Ctrl+V</strong> dengan seluruh naskah. Periksa ringkasan per bagian, lalu klik <strong>Sisipkan semua ke dokumen</strong> (atau <strong>Periksa di Tempel bagian</strong> untuk mengubah hasil deteksi lebih dulu). Isi selalu ditambahkan di akhir tiap bagian, jadi kosongkan dulu isi lama dengan <strong>Hapus isi semua bagian…</strong> bila dokumen sudah berisi naskah.
-<strong>Per bagian</strong>: di menu <strong>Tempel bagian</strong>, buka kartu bagian (misalnya <em>INTRODUCTION</em>), klik kotak bergaris putus-putus, lalu tekan <strong>Ctrl+V</strong>. Anda bisa menempel berkali-kali untuk menambah isi.</li>
+<li><strong>Cara cepat</strong>: di menu <strong>Tempel &amp; Rapikan</strong>, langkah <strong>1. Tempel seluruh artikel</strong>, klik kotak bergaris putus-putus lalu tekan <strong>Ctrl+V</strong> dengan seluruh naskah. Periksa ringkasan per bagian, lalu klik <strong>Sisipkan semua ke dokumen</strong> (atau <strong>Periksa per bagian ↓</strong> untuk mengubah hasil deteksi lebih dulu). Isi selalu ditambahkan di akhir tiap bagian, jadi kosongkan dulu isi lama dengan <strong>Hapus isi semua bagian…</strong> bila dokumen sudah berisi naskah.
+<strong>Per bagian</strong>: di langkah <strong>3. Tempel &amp; rapikan per bagian</strong>, buka kartu bagian (misalnya <em>INTRODUCTION</em>), klik kotak bergaris putus-putus, lalu tekan <strong>Ctrl+V</strong>. Anda bisa menempel berkali-kali untuk menambah isi.</li>
 <li>Periksa pratinjau. Tiap baris punya menu jenis (<em>Isi / Heading 2 / Heading 3 / Kutipan / Caption / Catatan / Referensi / Lewati</em>). Ubah bila deteksi keliru.</li>
 <li>Klik <strong>Sisipkan ke dokumen</strong>, atau <strong>Sisipkan semua bagian</strong> di bawah untuk memasukkan semua sekaligus.</li>
 <li>Bila hasilnya tidak sesuai, klik <strong>Hapus sisipan terakhir</strong> (atau Ctrl+Z).</li>
 <li>Untuk <strong>mengganti</strong> isi suatu bagian: klik <strong>Hapus isi bagian ini di dokumen</strong> di kartu bagian itu, lalu tempel isi barunya. Judul bagian tidak ikut terhapus. Perhatikan bahwa <em>semua</em> isi di antara judul itu dan judul bagian berikutnya ikut terhapus, termasuk tabel, gambar, dan section break.</li>
 </ol>
+<p><strong>Templating (membuat dokumen berformat template dari naskah)</strong>:</p>
+<ol>
+<li>Buka naskah penulis di Word (mis. <em>003_Algorithmic_Social_Insulation_Revised.docx</em>), lalu klik <strong>Templating</strong> di menu kanan dan pilih template (<strong>JEPSI</strong> atau <strong>IJOBER</strong>). Naskah langsung diperiksa. (Di luar Word, atau untuk naskah lain, klik <strong>pakai file .docx lain…</strong>.)</li>
+<li>Lihat hasil cek. Label <strong>terdeteksi</strong> = diambil dari naskah, <strong>diisi manual</strong> = Anda ubah/isi, <strong>tidak ada</strong> = akan memakai data contoh.<ul>
+<li><strong>Penulis &amp; afiliasi</strong>: tiap penulis punya nomor afiliasi (mis. <code>1</code> atau <code>1,2</code>) dan tanda * untuk penulis korespondensi. Bila tidak terdeteksi, buka <strong>Tempel daftar penulis &amp; instansi</strong>, tempel satu baris per penulis/instansi, lalu klik <strong>Pisahkan nama &amp; instansi</strong>. Nama orang dan instansi dibedakan dari kata seperti <em>University/Universitas/Department/Faculty/Institute</em> dan nama negara di akhir baris; angka/superskrip (¹ ²) dan tanda * ikut dibaca.</li>
+<li><strong>Bagian yang tidak ada</strong> (mis. AUTHOR CONTRIBUTION STATEMENT): ketik/tempel isinya di kotak yang muncul, atau kosongkan untuk memakai teks contoh (contribution statement memakai nama penulis asli).</li>
+<li><strong>Data redaksi</strong> (lipatan paling bawah): Received/Revised/Accepted, volume, nomor, tahun, halaman, DOI, bila sudah diketahui.</li>
+</ul>
+</li>
+<li>Klik <strong>Buat dokumen Word</strong>. Dokumen baru terbuka di Word (cadangan: <strong>Unduh .docx</strong>). Ringkasan menyebutkan isian mana yang masih berupa data contoh.</li>
+</ol>
+<p><strong>IJOBER</strong> (mengacu naskah copyedit <em>Copyediting IJOBER FIX1</em>, Kurniawan &amp; Leniwati 2026): judul 14 pt, penulis bernomor urut (<em>Nama*¹, Nama²</em>), afiliasi dikelompokkan dengan nomor penulisnya (<em>¹˒²Universitas …</em>), <em>*e-mail</em> bertaut, tanggal <em>(Received: dd.mm.yyyy; Revised: …; Accepted: …)</em>, abstrak 10 pt, <em>Keywords</em> satu baris. Judul bagian bernomor (<em>1. INTRODUCTION</em> … <em>4. CONCLUSIONS AND SUGGESTION</em>, <em>REFERENCES</em>); sub-heading tingkat 2 diberi nomor ulang <em>2.1, 2.2 …</em> mengikuti bagiannya (bagian naskah yang digabung, mis. <em>Results</em> dan <em>Discussion</em>, menjadi <em>3.1</em>, <em>3.2</em> dengan sub-heading di bawahnya tanpa nomor); isi 11 pt spasi 3/3; tabel 10 pt bergaris atas–bawah; rumus berupa teks rata tengah tebal; kutipan wawancara menjorok 1 cm.</p>
+<p><strong>Tambah jurnal dari file contoh</strong> (untuk jurnal yang tata letaknya sama dengan JEPSI atau IJOBER, tetapi header/footer, logo, nama jurnal, DOI, atau judul bagiannya berbeda — mis. <em>Social Transformation, Data and Society</em> yang sekeluarga dengan JEPSI):</p>
+<ol>
+<li>Di tab <strong>Templating</strong>, buka <strong>+ Tambah jurnal dari file contoh</strong>.</li>
+<li>Pilih <strong>satu naskah copyedit (final)</strong> jurnal tersebut (.docx), atau pakai dokumen yang sedang terbuka. Tata letak dasar (seperti JEPSI / seperti IJOBER) ditebak otomatis dan bisa diubah.</li>
+<li>Add-in membaca nama jurnal &amp; awalan DOI (dari <em>To cite this article</em>), singkatan (dari URL jurnal di header), judul bagian (mis. <em>CONCLUSIONS</em>), format tanggal riwayat artikel, dan apakah volume ikut dicetak miring. Periksa/ubah, lalu klik <strong>Simpan jurnal</strong>.</li>
+<li>Jurnal baru muncul di pilihan <strong>Template</strong> Templating, dan profilnya juga tersedia di Tempel &amp; Rapikan. Header, footer, logo, dan gaya diambil dari contoh; isi artikel dan data penulis contoh tidak ikut disimpan (catatan kaki, komentar, properti file, ekstensi seperti Paperpal, dan font tersemat dibuang).</li>
+</ol>
+<p>Jurnal tambahan tersimpan di add-in pada komputer/akun tersebut (IndexedDB). Daftar <strong>Jurnal tambahan</strong> menyediakan <strong>unduh kerangka</strong> (cadangan / dibagikan) dan <strong>hapus</strong>.</p>
+<p><strong>Bookmark &amp; tautan sitasi</strong> (JEPSI dan IJOBER, seperti naskah copyedit): setiap entri daftar pustaka diberi bookmark (<em>NamaTahun</em>, mis. <em>Kotb2020</em>), judul tabel/gambar <em>figtbl_tbl_1</em> / <em>figtbl_fig_1</em>; sitasi di teks — <em>(Kotb et al., 2020)</em>, <em>Turetken et al. (2020)</em>, <em>Kellett, Humphrey, &amp; Sleeth (2006)</em>, <em>(IIA, 2020)</em> — serta sebutan <em>Table 1</em> / <em>Figure 1</em> ditautkan (biru) ke bookmark tersebut. Ringkasan hasil menyebutkan referensi yang tidak dikutip di teks dan sitasi yang tidak punya pasangan di daftar pustaka.</p>
+<p>Pola halaman depan yang dikenali: penulis dengan superskrip angka (Nama¹ … ¹Instansi), penulis dan instansi bergantian per baris, tabel penulis (nama di sel atas, instansi di sel bawahnya), afiliasi yang memuat e-mail/ORCID, tabel ARTICLE INFO / ABSTRACT, abstrak terstruktur (<em>Purpose – …</em>, label dibuat bold), keywords satu baris atau satu per baris, dan tanggal dalam berbagai format (mis. <em>Jun, 01 2026</em>, <em>25-06-2026</em>, <em>30.06.2026</em> → <em>June 1, 2026</em>).</p>
+<p>Aturan pemetaan: judul tingkat atas dikenali dari cara naskah menulis judul bagiannya (Heading 1, atau teks KAPITAL bold). Judul tingkat atas lain setelah METHOD masuk ke RESULTS AND DISCUSSION sebagai sub-heading; <em>Results</em> dan <em>Discussion</em> terpisah digabung ke RESULTS AND DISCUSSION; Appendix dilewati.</p>
 <p><strong>Mode &quot;Posisi kursor&quot;</strong>: isi disisipkan di posisi kursor, bukan di akhir bagian.</p>
 <p><strong>Gambar</strong> di tempelan diabaikan. Sisipkan gambar langsung di Word, lalu tempel caption-nya lewat add-in.</p>
 <p><strong>Tips akurasi deteksi</strong>: menyalin dari Word, Google Docs, atau ChatGPT paling akurat karena format bold/italic ikut terbawa. Untuk teks polos (Notepad/PDF), sub-heading dikenali dari ciri &quot;pendek, diawali huruf kapital, tanpa titik di akhir&quot;.</p>
@@ -85,6 +110,11 @@
 <pre><code>manifest.xml          definisi add-in (ganti YOUR-SITE)
 src/taskpane.html     panel
 src/taskpane.js       antarmuka
+src/docgen.js         Templating: naskah .docx -&gt; dokumen baru berformat template (tanpa Office.js)
+src/skeleton.js       Templating: membuat kerangka template jurnal baru dari satu naskah copyedit (tata letak JEPSI/IJOBER)
+src/meta.js           Templating: baca halaman depan naskah (judul, penulis vs instansi, e-mail, abstrak, keywords, tanggal)
+src/templates/        kerangka template per jurnal (jepsi.docx, ijober.docx: halaman depan berisi penanda {{TITLE}}, {{AUTHORS}}, … yang diisi add-in)
+src/vendor/jszip.min.js  pustaka ZIP (JSZip 3.10.1, MIT)
 src/engine.js         deteksi heading/referensi &amp; aturan format (tanpa Office.js)
 src/math.js           rumus: LaTeX/teks/MathML/OMML Word -&gt; persamaan Word (OMML), MathML, LaTeX
 src/word-ops.js       operasi ke dokumen Word (Office.js, WordApi 1.3+)
@@ -93,6 +123,112 @@ tests/                uji otomatis (Playwright)
 </code></pre>
 <p>Kebutuhan: Word 2016 ke atas / Microsoft 365 / Word Mac / Word web. Fitur &quot;Hapus sisipan terakhir&quot; butuh WordApi 1.4 (Microsoft 365 / Word 2021).</p>
 <h2>6. Catatan versi</h2>
+<p><strong>v13.3:</strong> <strong>Tambah jurnal dari file contoh</strong> di Templating: jurnal yang tata letaknya sama dengan JEPSI/IJOBER cukup ditambahkan dengan mengunggah satu naskah copyedit-nya (header, logo, nama jurnal, DOI, judul bagian, format tanggal diambil otomatis); profilnya juga bisa dipakai di Tempel &amp; Rapikan.</p>
+<p><strong>v13.2:</strong> Templating <strong>IJOBER</strong> (mengacu <em>Copyediting IJOBER FIX1</em>): halaman depan gaya IJOBER, judul bagian &amp; sub-heading bernomor, rumus teks, kutipan wawancara. <strong>Tambah jurnal dari file contoh</strong> (untuk jurnal yang tata letaknya sama dengan JEPSI atau IJOBER, tetapi header/footer, logo, nama jurnal, DOI, atau judul bagiannya berbeda — mis. <em>Social Transformation, Data and Society</em> yang sekeluarga dengan JEPSI):</p>
+<ol>
+<li>Di tab <strong>Templating</strong>, buka <strong>+ Tambah jurnal dari file contoh</strong>.</li>
+<li>Pilih <strong>satu naskah copyedit (final)</strong> jurnal tersebut (.docx), atau pakai dokumen yang sedang terbuka. Tata letak dasar (seperti JEPSI / seperti IJOBER) ditebak otomatis dan bisa diubah.</li>
+<li>Add-in membaca nama jurnal &amp; awalan DOI (dari <em>To cite this article</em>), singkatan (dari URL jurnal di header), judul bagian (mis. <em>CONCLUSIONS</em>), format tanggal riwayat artikel, dan apakah volume ikut dicetak miring. Periksa/ubah, lalu klik <strong>Simpan jurnal</strong>.</li>
+<li>Jurnal baru muncul di pilihan <strong>Template</strong> Templating, dan profilnya juga tersedia di Tempel &amp; Rapikan. Header, footer, logo, dan gaya diambil dari contoh; isi artikel dan data penulis contoh tidak ikut disimpan (catatan kaki, komentar, properti file, ekstensi seperti Paperpal, dan font tersemat dibuang).</li>
+</ol>
+<p>Jurnal tambahan tersimpan di add-in pada komputer/akun tersebut (IndexedDB). Daftar <strong>Jurnal tambahan</strong> menyediakan <strong>unduh kerangka</strong> (cadangan / dibagikan) dan <strong>hapus</strong>.</p>
+<p><strong>Bookmark &amp; tautan sitasi</strong> otomatis untuk JEPSI dan IJOBER (sitasi → entri daftar pustaka, <em>Table/Figure N</em> → judul tabel/gambar). Pembacaan penulis dengan angka superskrip Unicode (<em>Raspati¹*</em>). Kolom tabel pendek tidak lagi terpotong.</p>
+<p><strong>v13.1:</strong> Templating membaca <strong>dokumen yang sedang terbuka</strong> (tidak perlu upload) dan <strong>memeriksa kelengkapan</strong> naskah lebih dulu: judul, penulis, afiliasi, e-mail, abstrak, keywords, dan semua bagian template. Data halaman depan diambil dari naskah (penulis dan instansi dipisah otomatis, termasuk dengan nama negara); yang tidak ada bisa diisi manual, dan baru memakai data contoh bila tetap kosong. <em>To cite this article</em> disusun otomatis.</p>
+<p><strong>v13.0:</strong> fitur baru <strong>Templating</strong> (menu paling atas): unggah naskah .docx → dokumen Word baru berformat template <strong>JEPSI</strong> (isi IMRAD, sub-heading, tabel, gambar, rumus, referensi; halaman depan berisi data contoh). Lebar kolom tabel mengikuti isi seperti AutoFit Word.</p>
+<p><strong>v12.7:</strong> warna tabel dihapus per baris dan per sel (warna yang dipasang langsung di sel juga hilang), untuk semua jurnal.</p>
+<p><strong>v12.6 — perbaikan umum untuk semua jurnal:</strong></p>
+<p>Perbaikan Rapikan yang bukan soal tampilan khas VOICE kini berlaku untuk <strong>semua template</strong> (AIEDS, JEPSI, VOICE, IJOBER, COMIT). Ukuran, spasi, dan perataan tetap mengikuti template masing-masing.</p>
+<ul>
+<li>Baris kosong di dalam bagian dibuang. Tepat satu baris kosong disisakan sebelum judul bagian. Paragraf gambar, rumus, dan section break tetap, dan gambar dibuat di tengah.</li>
+<li>Paragraf bergaya Normal (Web) / No Spacing / Heading dijadikan Normal (spasi otomatis ±14 pt hilang), kecuali bila template memang memakai gaya lain (mis. judul bagian IJOBER bergaya Heading 1).</li>
+<li>Judul KAPITAL lain di dalam Introduction–Discussion menjadi sub-heading (huruf kalimat, akronim tetap).</li>
+<li>Judul KAPITAL penutup yang tidak ada di template (FUNDING, DATA AVAILABILITY STATEMENT, …) diseragamkan dengan judul bagian template.</li>
+<li>Tabel:<ul>
+<li>warna latar sel dihapus;</li>
+<li>margin sel kiri/kanan standar Word;</li>
+<li>judul kolom bold dan perataan sel diterapkan per sel.</li>
+</ul>
+</li>
+<li>Abstrak ikut dirapikan oleh <em>Rapikan seluruh dokumen</em> (font, ukuran, perataan, label terstruktur bold).</li>
+</ul>
+<p>Tetap <strong>khusus VOICE</strong>:</p>
+<ul>
+<li>garis ungu di atas judul dan judul artikel 14 pt 6/6;</li>
+<li>header &amp; footer halaman 1 dan 2 dst.;</li>
+<li>latar ungu abstrak dan judul ABSTRACT biru;</li>
+<li>perataan sel otomatis (angka di tengah, teks rata kiri-kanan) dan sel 6/6 pt;</li>
+<li>catatan **p &lt; .01 bold;</li>
+<li>REFERENCES tanpa baris kosong di atasnya.</li>
+</ul>
+<p><strong>v12.5 (VOICE):</strong></p>
+<ul>
+<li>Tabel: warna latar sel (mis. judul kolom ungu muda) dihapus, seperti template yang tanpa warna; garis abu-abu antarbaris diganti garis gaya APA.</li>
+<li>Footer halaman 1 diseragamkan dengan template:<ul>
+<li>&quot;Corresponding Author&quot; diubah menjadi &quot;Correspondence Author&quot;;</li>
+<li>hanya satu baris kosong di atasnya;</li>
+<li>nama jurnal di <em>To cite this article</em> italic;</li>
+<li><em>Page N of M</em> Cambria 11 bold.</li>
+</ul>
+</li>
+</ul>
+<p><strong>v12.4 (uji naskah Willie, revisi 2):</strong></p>
+<ul>
+<li>Judul KAPITAL tambahan setelah bagian penutup yang tidak ada di template VOICE (mis. FUNDING, DECLARATION OF COMPETING INTEREST, DATA AVAILABILITY STATEMENT) kini diseragamkan: judul 12 pt bold tengah 0/6 pt dengan satu baris kosong di atasnya, isi 11 pt 6/6 pt.</li>
+<li>Garis ungu footer halaman 1 juga dikenali untuk &quot;Corresponding Author&quot; (bukan hanya &quot;Correspondence Author&quot;).</li>
+</ul>
+<p><strong>v12.3 (header &amp; footer VOICE):</strong></p>
+<ul>
+<li><strong>Header halaman 2 dst.</strong> (ganjil dan genap) ditulis ulang seperti template:<ul>
+<li>nama jurnal Cambria 11 bold di tengah;</li>
+<li>garis tipis;</li>
+<li>running head <em>Penulis et al. │ Judul singkat….</em> Cambria 10 bold (│ di tengah, judul rata kanan);</li>
+<li>dua baris kosong, sehingga teks halaman mulai di posisi yang sama dengan template.</li>
+<li>Teks running head yang sudah ada di dokumen dipakai apa adanya.</li>
+</ul>
+</li>
+<li><strong>Footer halaman 2 dst.</strong> (<em>212 | Journal …</em> dan <em>Journal … | 213</em>): Cambria 10 bold.</li>
+<li><strong>Footer halaman 1</strong>:<ul>
+<li>garis ungu (#7030A0, 1,5 pt) di atas <em>Correspondence Author</em> ditambahkan bila belum ada;</li>
+<li>spasi sebelum <em>Correspondence Author</em> 3 pt;</li>
+<li><em>Page N of M</em> bold.</li>
+</ul>
+</li>
+<li>Header halaman 1 (logo, nama jurnal, DOI) tidak diubah.</li>
+</ul>
+<p><strong>v12.2:</strong></p>
+<ul>
+<li>Judul artikel VOICE dirapikan seperti template: gaya Normal (tidak lagi ikut muncul sebagai heading di Navigation), di tengah, Cambria 14 bold, spasi 6 pt sebelum dan sesudah. Spasi 6 pt di atas judul itulah yang memberi jarak antara garis ungu dan teks judul; tanpa itu garisnya menempel ke judul.</li>
+<li>Perbaikan pesan Word <em>&quot;A table in this document has become corrupted&quot;</em>: pembersihan jarak antarsel tabel lewat OOXML (v12.1) dihapus karena mengganti tabel secara utuh. Margin sel tetap dirapikan lewat pengaturan biasa.</li>
+<li>Baris kosong di antara dua tabel tidak pernah dihapus semua (satu disisakan), supaya kedua tabel tidak menyatu.</li>
+</ul>
+<p><strong>v12.1 (perbaikan Rapikan VOICE, hasil uji di Word):</strong></p>
+<ul>
+<li>Template VOICE yang sudah tersimpan dari versi lama kini <strong>otomatis diperbarui</strong> ke format terbaru. Sebelumnya nilai lama (judul bagian 6/6 pt, referensi hanging 0,83 cm, sel tabel rata kiri) tetap dipakai sehingga Rapikan tampak tidak mengubah apa-apa. Batas kata yang Anda atur tetap.</li>
+<li><strong>Baris kosong</strong> di dalam bagian dibuang (paragraf gambar, rumus, objek, dan section break tetap). Sebelum tiap judul bagian disisakan tepat satu baris kosong, kecuali REFERENCES (tanpa baris kosong, spasi 12 pt).</li>
+<li>Paragraf bergaya <strong>Normal (Web) / No Spacing / Heading 2–3</strong> dijadikan Normal seperti template. Normal (Web) membawa spasi otomatis ±14 pt yang tidak hilang hanya dengan mengubah spasi sebelum/sesudah.</li>
+<li>Tabel:<ul>
+<li>Judul kolom sekarang benar-benar <strong>bold dan di tengah</strong>.</li>
+<li>Perataan isi diterapkan per sel (sebelumnya yang berubah posisi baris, bukan teksnya).</li>
+<li>Margin sel kiri/kanan kembali 0,19 cm.</li>
+</ul>
+</li>
+<li>Paragraf gambar dibuat di tengah dengan spasi 6/6 pt.</li>
+<li>Latar ungu abstrak juga diberikan ke sel abstrak, untuk Word yang belum mendukung latar paragraf lewat add-in.</li>
+</ul>
+<p><strong>v12:</strong></p>
+<ul>
+<li>Menu <strong>Tempel keseluruhan</strong> dan <strong>Tempel bagian</strong> digabung menjadi satu menu <strong>Tempel &amp; Rapikan</strong>: 1. Tempel seluruh artikel, 2. Rapikan seluruh dokumen, 3. Tempel &amp; rapikan per bagian.</li>
+<li><strong>VOICE</strong> diselaraskan dengan naskah copyedit terbaru (perubahan ini hanya berlaku untuk VOICE; template jurnal lain tidak berubah):<ul>
+<li>Judul bagian (INTRODUCTION, METHOD, RESULTS AND DISCUSSION): 12 pt bold, tengah, spasi 0 pt sebelum / 6 pt sesudah; REFERENCES 12 pt sebelum. Baris kosong sebelum judul bagian dilengkapi saat Rapikan.</li>
+<li>Judul KAPITAL lain di dalam Introduction–Discussion (mis. LITERATURE REVIEW) dijadikan sub-heading: huruf kalimat, 11 pt bold, rata kiri-kanan, 6/6 pt. Akronim (AI, ICT, TVET, GenAI, …) dipertahankan.</li>
+<li>Caption tabel &amp; gambar 10 pt (label bold), catatan signifikansi di bawah tabel (<code>**p &lt; .01</code>) 10 pt bold.</li>
+<li>Tabel: isi sel 10 pt, spasi 6/6 pt; judul kolom bold di tengah; kolom angka/kode (3.31, &lt;.001, H1, Supported) di tengah, kolom teks rata kiri-kanan; garis gaya APA.</li>
+<li>Referensi: hanging 1,27 cm, spasi 3/3 pt, nama jurnal + volume italic otomatis.</li>
+<li>Abstrak: teks hitam 10 pt rata kiri-kanan, label *Purpose – * (label dan pemisah) bold, latar paragraf ungu muda #CBC3E3, judul ABSTRACT 12 pt bold biru #2F5496. Abstrak kini ikut dirapikan (juga tombol <strong>Rapikan isi yang ada</strong> di kartu ABSTRACT). Latar paragraf butuh Word desktop versi baru (Microsoft 365).</li>
+<li><strong>Garis ungu</strong> (#7030A0, 2,25 pt) di atas judul artikel ditambahkan otomatis saat <strong>Rapikan seluruh dokumen</strong> bila hilang (misalnya terhapus waktu judul ditempel ulang).</li>
+</ul>
+</li>
+</ul>
 <p><strong>v11.2:</strong></p>
 <ul>
 <li>Perbaikan error <em>GeneralException (Document._GetObjectByReferenceId)</em> saat &quot;Hapus isi semua bagian…&quot; / &quot;Hapus isi bagian ini&quot; pada bagian paling akhir dokumen (biasanya REFERENCES).</li>

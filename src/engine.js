@@ -33,6 +33,11 @@
     layout: {
       insertMode: "section",  // 'section' = di akhir bagian; 'cursor' = di posisi kursor
       blankBeforeSection: true, // sisakan 1 baris kosong sebelum judul bagian berikutnya
+      // --- Rapikan (berlaku umum untuk semua jurnal; nilai format tetap dari tiap template) ---
+      ensureBlankBeforeSection: true, // tepat satu baris kosong sebelum judul bagian
+      removeEmptyParas: true,         // baris kosong di dalam bagian dibuang (gambar/objek/rumus tetap)
+      normalizeStyles: true,          // Normal (Web)/No Spacing/Heading 2… -> Normal bila template memakai Normal
+      formatExtraSections: true,      // judul KAPITAL penutup yang tidak ada di template (FUNDING, …) diseragamkan
     },
     sectionHeading: { style: "Normal", size: 12, bold: true, italic: false, caps: true, align: "Centered", before: 0, after: 6, line: 1 },
     h2:      { style: "Normal", size: 11, bold: true,  italic: false, align: "Justified", before: 3, after: 3, line: 1 },
@@ -42,6 +47,7 @@
     note:    { style: "Normal", size: 11, align: "Justified", labelItalic: false, before: 3, after: 4, line: 1 },
     abstract: {
       size: 10, align: "Left", before: 0, after: 0, line: 1, italic: false,
+      tidy: true,               // abstrak ikut "Rapikan seluruh dokumen"
       labelBold: true,          // label abstrak terstruktur (Purpose – …) dibuat bold
       sepBold: true,            // pemisah " – " ikut bold
       labelSep: " – ",          // pemisah label; kosong = pakai pemisah dari tempelan
@@ -57,7 +63,9 @@
     // Rumus: disisipkan sebagai persamaan Word asli (OMML). numbering: 'tab' (nomor rata kanan) | 'after' | 'native' (Word 365 "#") | 'none'
     equation: { align: "Centered", numbering: "tab", textWidthCm: 16.5, size: 11, before: 6, after: 6, autoConvert: true },
     // autoFit: 'content' (AutoFit to contents) | 'window' | 'none'; repeatHeader: judul kolom diulang tiap halaman
-    table:   { size: 10, headerBold: true, apaBorders: true, firstColLeft: true, cellAlign: "Centered", autoFit: "content", repeatHeader: true, align: "Centered" },
+    table:   { size: 10, headerBold: true, apaBorders: true, firstColLeft: true, cellAlign: "Centered", autoFit: "content", repeatHeader: true, align: "Centered",
+               clearShading: true,  // warna latar sel dihapus (tabel gaya APA tanpa warna)
+               cellPadLR: 5.4 },    // jarak teks ke garis sel kiri/kanan standar Word (0,19 cm)
     references: {
       style: "Normal", size: 11, align: "Justified", hangingCm: 1.27, before: 0, after: 6, line: 1,
       sort: false, autoItalic: true, linkDoi: true, stripNumbering: true,
@@ -72,6 +80,7 @@
       mergeBrokenLines: true,
       requireCapsSectionTitle: true,
       detectQuotes: true,
+      capsSubheadings: "sentence", // judul KAPITAL lain di dalam IMRAD -> sub-heading (huruf kalimat, akronim tetap)
     },
     sections: [
       { key: "abstract", title: "ABSTRACT", aliases: ["Abstract", "Abstrak"], kind: "abstract" },
@@ -114,6 +123,9 @@
     Object.assign(p.references, sp, { hangingCm: 1.27 });
     Object.assign(p.abstract, { size: 9, align: "Justified", before: 0, after: 8, line: 1.08, labelSep: "", joinLabeled: "paragraphs" });
     p.sections.find((s) => s.key === "intro").aliases.push("Introduction and Literature Review");
+    // baris kosong seperti naskah copyedit JEPSI (Nasreen et al., 98–113): sebelum caption tabel, setelah tabel/catatan,
+    // di sekitar rumus, setelah caption gambar (dipakai fitur Templating)
+    p.layout.blankLines = { beforeTableCaption: true, afterTable: true, aroundEquation: true, afterFigureCaption: true };
     return p;
   })();
 
@@ -124,18 +136,32 @@
     p.base = "voice";
     p.equation = Object.assign({}, p.equation, { numbering: "after", textWidthCm: 16.5 }); // contoh template: rumus di tengah, "(1)" langsung setelahnya
     p.journal = { name: "Journal of Vocational, Informatics and Computer Education", abbrev: "VOICE" };
+    // v12 — diselaraskan dengan naskah copyedit Wu et al. (2026), VOICE 4(3)
     const sp = { before: 6, after: 6, line: 1 };
-    Object.assign(p.sectionHeading, { size: 12 }, sp);
+    Object.assign(p.sectionHeading, { size: 12 }, { before: 0, after: 6, line: 1 }); // INTRODUCTION/METHOD/…: 0 pt sebelum, 6 pt sesudah
     Object.assign(p.h2, sp); Object.assign(p.h3, sp);
     Object.assign(p.body, sp);
-    Object.assign(p.caption, sp, { size: 10, figureSize: 11 });   // caption tabel 10 pt, gambar 11 pt
-    Object.assign(p.note, sp, { size: 10 });
+    Object.assign(p.caption, sp, { size: 10, figureSize: 10 });   // caption tabel & gambar 10 pt, label bold
+    Object.assign(p.note, sp, { size: 10, sigBold: true });       // "**p < .01" di bawah tabel: 10 pt bold
     Object.assign(p.quote, sp);
-    Object.assign(p.table, { size: 10, cellAlign: "Left" });
-    Object.assign(p.references, { before: 0, after: 4, line: 1, hangingCm: 0.83, autoItalic: false }); // daftar pustaka VOICE tanpa italic
-    Object.assign(p.abstract, { size: 10, align: "Justified", before: 0, after: 0, line: 1, labelSep: " – ", sepBold: false, joinLabeled: "paragraphs" });
+    // isi sel 10 pt, 6/6 pt; judul kolom bold di tengah; kolom angka/kode di tengah, kolom teks rata kiri-kanan
+    Object.assign(p.table, { size: 10, cellAlign: "Auto", headerAlign: "Centered", firstColLeft: false, cellBefore: 6, cellAfter: 6 });
+    Object.assign(p.references, { before: 3, after: 3, line: 1, hangingCm: 1.27, autoItalic: true });
+    Object.assign(p.abstract, { size: 10, align: "Justified", before: 0, after: 0, line: 1, labelSep: " – ", labelBold: true, sepBold: true, joinLabeled: "paragraphs",
+      color: "#000000", shading: "#CBC3E3", headingColor: "#2F5496", headingSize: 12 });
+    p.rev = 12;                               // naikkan bila nilai bawaan VOICE berubah (profil tersimpan diperbarui)
+    // garis ungu di atas judul artikel (Straight Connector, 2,25 pt, #7030A0, selebar teks)
+    // garis berada 1,5 pt di bawah batas atas paragraf judul; spasi 6 pt sebelum judul membuat teks tidak menempel ke garis
+    p.decor = { titleRule: { color: "7030A0", weightEmu: 28575, widthEmu: 5906770, xEmu: 5715, yEmu: 19050 },
+      title: { size: 14, bold: true, align: "Centered", before: 6, after: 6, line: 1 },
+      // header & footer seperti template: halaman 2+ (genap & ganjil) dan footer halaman 1
+      headerFooter: {
+        journalSize: 11, runningSize: 10, footerSize: 10, pageSize: 11, textWidthTw: 9354, correspondenceLabel: true,
+        firstFooterRule: { color: "7030A0", weightEmu: 19050, widthEmu: 5906770, xEmu: 0, yEmu: 19050 }, // garis ungu di atas "Correspondence Author"
+      } };
     const concl = p.sections.findIndex((x) => x.key === "concl");
     p.sections.splice(concl + 1, 0, { key: "ack", title: "ACKNOWLEDGMENT", aliases: ["Acknowledgment", "Acknowledgement", "Acknowledgements", "ACKNOWLEDGEMENT", "Ucapan Terima Kasih"] });
+    Object.assign(p.sections.find((x) => x.key === "refs"), { heading: { before: 12, after: 0 }, blankBefore: false });
     return p;
   })();
 
@@ -292,6 +318,40 @@
       if (/[A-Z].*[A-Z]/.test(w)) return w; // akronim (FCM, AI, SEM-PLS)
       if (!forceCap && MINOR.has(lower)) return lower;
       return lower.charAt(0).toUpperCase() + lower.slice(1);
+    });
+  }
+
+  /* judul HURUF KAPITAL -> huruf kalimat (akronim dipertahankan) */
+  const isAllCapsText = (t) => { const L = (String(t).match(/\p{L}/gu) || []).length; return L >= 4 && (String(t).match(/\p{Lu}/gu) || []).length === L; };
+  const KNOWN_ACR = new Set("AI GENAI ICT STEM STEAM COVID SDG SDGS UK USA EU UN UNESCO OECD PISA TPACK SEM PLS ANOVA GPT LLM LLMS VR AR XR MR R&D ADDIE TVET SMK SMA SD SMP PBL CBT RQ RQS ML NLP".split(" "));
+  const KNOWN_MIXED = { GENAI: "GenAI", CHATGPT: "ChatGPT", IOT: "IoT", MOOC: "MOOC", MOOCS: "MOOCs", ELEARNING: "eLearning" };
+  function collectAcronyms(texts) {
+    const set = new Set();
+    set.mixed = new Map();
+    for (const t of texts) {
+      if (!t || isAllCapsText(t)) continue; // judul kapital bukan sumber akronim
+      // kata berhuruf besar di tengah (GenAI, ChatGPT, IoT) -> dipakai apa adanya
+      for (const m of String(t).matchAll(/(?<![\p{L}\d])\p{L}*\p{Ll}\p{Lu}[\p{L}\d]*/gu)) set.mixed.set(m[0].toUpperCase(), m[0]);
+      for (const m of String(t).matchAll(/(?<![\p{L}\d])[\p{Lu}][\p{Lu}\d&]{1,9}s?(?![\p{L}\d])/gu)) {
+        const w = m[0].replace(/s$/, "");
+        if ((w.match(/\p{Lu}/gu) || []).length >= 2) set.add(w);
+      }
+    }
+    return set;
+  }
+  function capsToSentence(t, acr) {
+    let first = true;
+    return String(t).replace(/[\p{L}\d][\p{L}\d&]*/gu, (w, off, all) => {
+      const before = all.slice(0, off).replace(/\s+$/, "");
+      const capNext = first || /[:?!]$/.test(before);
+      first = false;
+      const bare = w.replace(/S$/, "");
+      const mixed = (acr && acr.mixed && acr.mixed.get(w)) || KNOWN_MIXED[w];
+      if (mixed) return mixed;
+      if (KNOWN_ACR.has(w) || KNOWN_ACR.has(bare) || (acr && (acr.has(w) || acr.has(bare)))) return acr && acr.has(bare) && bare !== w ? bare + "s" : w;
+      if (/\d/.test(w) && /\p{Lu}/u.test(w) && w.length <= 6) return w; // H1, COVID19
+      const lw = w.toLowerCase();
+      return capNext ? lw.charAt(0).toUpperCase() + lw.slice(1) : lw;
     });
   }
 
@@ -979,6 +1039,8 @@
     return out;
   }
   const RE_NOTE = /^(Notes?|Catatan|Sumber|Source|Keterangan)\s*[.:]/i;
+  // catatan signifikansi di bawah tabel: "*p < .05", "**p < .01", "† p < .10" (hanya bila profil note.sigBold)
+  const RE_SIGNOTE = /^(?:\*{1,3}|[†‡§])\s*p\s*[<>=≤≥]/i;
   const RE_CITATION = /\([^()]*\b(1[89]|20)\d{2}[a-z]?\b[^()]*\)|\bet al\./i;
   const RE_NUMBERED = /^((?:\d+\.)*\d+)[.)]?\s+(?=[\p{L}“"'(])|^([A-H]|[IVX]{1,4})[.)]\s+(?=\p{Lu})/u;
 
@@ -1082,10 +1144,12 @@
     const majors = new Set((sec.majorSubheadings || []).map(normHead));
     const items = [];
     blocks = mergeCaptionLabels(blocks);
+    const acr = det.capsSubheadings ? (det._acronyms || collectAcronyms(blocks.filter((b) => b.kind === "p").map((b) => plain(b.runs)))) : null;
 
     for (let idx = 0; idx < blocks.length; idx++) {
       const bl = blocks[idx];
-      if (bl.kind === "table") { items.push({ type: "table", rows: bl.rows, runs: [] }); continue; }
+      if (bl.kind === "table") { items.push({ type: "table", rows: bl.rows, rich: bl.rich, runs: [] }); continue; }
+      if (bl.kind === "figure") { items.push({ type: "figure", drawings: bl.drawings || [], runs: [] }); continue; }
       if (bl.math) { items.push({ type: "equation", runs: bl.runs, math: bl.math }); continue; }
       let runs = bl.runs;
       const text = plain(runs);
@@ -1093,6 +1157,7 @@
       if (myNames.has(normHead(text)) && countWords(text) <= 8) { items.push({ type: "skip", runs, why: "judul bagian" }); continue; }
       if (RE_CAPTION.test(text) || RE_LABEL_ONLY.test(text.trim())) { items.push({ type: "caption", runs }); continue; }
       if (RE_NOTE.test(text)) { items.push({ type: "note", runs }); continue; }
+      if (profile.note && profile.note.sigBold && RE_SIGNOTE.test(text.trim())) { items.push({ type: "note", runs, sig: true }); continue; }
       if (det.detectQuotes !== false && looksLikeQuote(text, bl)) { items.push({ type: "quote", runs }); continue; }
       // atribusi kutipan pada paragraf tersendiri (mis. "Risk Management Manager (translated …)")
       const prevIt = items[items.length - 1];
@@ -1145,6 +1210,8 @@
       }
       r = mapRunsText(r, (s) => s.replace(/^\*+|\*+$/g, ""));
       r = normalizeRuns(r).map((x) => Object.assign({}, x, { text: x.text }));
+      // judul KAPITAL (mis. "LITERATURE REVIEW" di dalam Introduction) -> sub-heading berhuruf kalimat
+      if (det.capsSubheadings === "sentence" && r.length && isAllCapsText(plain(r))) r = [Object.assign({}, r[0], { text: capsToSentence(plain(r).trim(), acr) })];
       if (det.titleCaseHeadings) r = mapRunsText(r, titleCase);
       // buang titik/titik dua di akhir heading
       if (r.length) r[r.length - 1].text = r[r.length - 1].text.replace(/[.:]\s*$/, "");
@@ -1440,8 +1507,14 @@
     if (it.type === "note") {
       const m = RE_NOTE.exec(plain(runs));
       if (profile.note.italic) runs.forEach((r) => (r.i = true)); // seluruh catatan miring
+      else if (m) { // catatan yang seluruhnya miring dari naskah -> isi tegak (APA: hanya label "Note." yang miring)
+        let all = 0, ital = 0;
+        runs.forEach((r) => { all += r.text.length; if (r.i) ital += r.text.length; });
+        if (all && ital / all >= 0.8) runs.forEach((r) => (r.i = false));
+      }
       if (m && profile.note.labelItalic) runs = patchRange(runs, 0, m[0].length, { i: true });
       if (m && profile.note.labelBold) runs = patchRange(runs, 0, m[0].replace(/\s+$/, "").length, { b: true });
+      if (profile.note.sigBold && RE_SIGNOTE.test(plain(runs).trim())) runs.forEach((r) => (r.b = true));
     }
     if ((it.type === "quote" || it.type === "quoteAttr") && profile.quote) {
       if (profile.quote.italic) runs.forEach((r) => (r.i = true));
@@ -1595,6 +1668,14 @@
       if (key && (!det.requireCapsSectionTitle || isCaps)) out.push({ index: i, key, title: t });
       else if (isCaps && letters.length >= 4 && !/[.,;]$/.test(t) && !/\d/.test(t)) out.push({ index: i, key: null, title: t });
     });
+    // judul KAPITAL lain di dalam Introduction…Results and Discussion = sub-heading, bukan batas bagian (bila profil memintanya)
+    if (det.capsSubheadings) {
+      const keys = profile.sections.map((s) => s.key);
+      const ci = keys.indexOf("concl");
+      const isMain = (k) => { const x = profile.sections.find((s) => s.key === k); return x && x.kind !== "abstract" && x.kind !== "references" && (ci < 0 || keys.indexOf(k) < ci); };
+      let cur = null;
+      return out.filter((h) => { if (h.key) { cur = h.key; return true; } return !isMain(cur); });
+    }
     return out;
   }
 
@@ -1681,6 +1762,7 @@
   function classifyExisting(paras, sec, profile) {
     const blocks = paras.map((p) => ({ kind: "p", tag: "p", runs: [{ text: p.text || "", b: p.bold === true, i: p.italic === true }] }));
     const det = Object.assign({}, profile.detect, { mergeBrokenLines: false });
+    if (det.capsSubheadings) det._acronyms = collectAcronyms(paras.map((p) => p.text || ""));
     const prof = Object.assign({}, profile, { detect: det, references: Object.assign({}, profile.references, { sort: false }) });
     if (sec.kind === "references") return blocks.map((b) => ({ type: plain(b.runs).trim() ? "ref" : "skip" }));
     const items = [];
@@ -1694,7 +1776,7 @@
     items.forEach((it, i) => {
       if (!it || it.type === "skip") return;
       if (prev >= 0 && items[prev].type === "quote" && it.type !== "quote" && looksLikeAttribution(paras[i].text || "", blocks[i].runs) && paras[i].bold !== true) items[i] = { type: "quoteAttr" };
-      else if (looksLikeEquation(paras[i].text || "")) items[i] = { type: "equation" };
+      else if (!it.sig && looksLikeEquation(paras[i].text || "")) items[i] = { type: "equation" };
       prev = i;
     });
     // level heading untuk R&D
@@ -1770,6 +1852,58 @@
       });
     }
     return items.filter((it) => it.type !== "abstract" || plain(it.runs).trim() || it.label);
+  }
+
+  /** Running head halaman 2+ ("Nurhayati et al. │ Development of …") -> {left, right}; null bila tidak ada. */
+  function parseRunningHead(text) {
+    const lines = String(text || "").split(/[\r\n]+/);
+    for (const l of lines) {
+      const m = /^(.*?\S)\s*[│|]\s*(\S.*)$/.exec(l.replace(/\t/g, " "));
+      if (!m) continue;
+      const left = m[1].replace(/\s+/g, " ").trim(), right = m[2].replace(/\s+/g, " ").trim();
+      if (left.length >= 2 && right.length >= 3 && !/^\d+$/.test(left) && !/journal of/i.test(left)) return { left, right };
+    }
+    return null;
+  }
+
+  /**
+   * Rentang label abstrak terstruktur di satu paragraf yang sudah ada (untuk Rapikan):
+   * [{start, end, label, sep}] — end = sesudah pemisah dan spasinya ("Purpose – ").
+   */
+  function abstractLabelSpans(text, profile) {
+    const A = profile.abstract || DEFAULT_PROFILE.abstract;
+    const labels = (A.labels || []).slice().sort((a, b) => b.length - a.length).map(reEsc).join("|");
+    const reStart = new RegExp(`^(\\s*)(${labels})\\s*([–—:]|-(?=\\s)|\\.(?=\\s))\\s*`, "iu");
+    const reMid = new RegExp(`([.!?)\\]”"])(\\s+)(${labels})\\s*([–—:]|\\s-\\s)\\s*`, "giu");
+    const out = [];
+    const m0 = reStart.exec(text);
+    if (m0) out.push({ start: m0[1].length, end: m0[0].length, label: m0[2], sep: m0[3].trim() });
+    let m;
+    while ((m = reMid.exec(text))) {
+      const at = m.index + m[1].length + m[2].length;
+      out.push({ start: at, end: m.index + m[0].length, label: m[3], sep: m[4].trim() });
+    }
+    return out;
+  }
+
+  /**
+   * Perataan isi tabel per kolom (cellAlign "Auto"): kolom angka / kode pendek / teks pendek -> "Centered",
+   * kolom teks (dan kolom pertama berisi label) -> "Justified". rows = nilai sel per baris; hRows = baris judul.
+   */
+  function tableColumnAligns(rows, hRows) {
+    const data = (rows || []).slice(hRows || 1);
+    const w = Math.max(0, ...data.map((r) => r.length));
+    const numeric = (t) => /^[-−–+±<>≤≥~≈(]?\s*[\d.,]+\s*%?\)?\**[a-z]?$/i.test(t) || /^[-−–+±]?\.?\d[\d.,]*\s*(\(|\[)[^)\]]*[)\]]\**$/.test(t) || /^[-−–—]$/.test(t) || /^[<>≤≥]\s*\.?\d/.test(t);
+    const code = (t) => /^[A-Z]{1,3}\d{1,3}[a-z]?$/.test(t);
+    const out = [];
+    for (let c = 0; c < w; c++) {
+      const vals = data.filter((r) => r.length === w).map((r) => String(r[c] == null ? "" : r[c]).replace(/\s+/g, " ").trim()).filter(Boolean);
+      if (!vals.length) { out.push("Centered"); continue; }
+      const allNum = vals.every((t) => numeric(t) || code(t));
+      const short = vals.every((t) => numeric(t) || code(t) || (countWords(t) <= 3 && t.length <= 20));
+      out.push(allNum || (c > 0 && short) ? "Centered" : "Justified");
+    }
+    return out;
   }
 
   /** Paragraf keluaran abstrak: [[run…]] — run {br:true} = line break. */
@@ -1857,7 +1991,7 @@
   const RE_CITE_LINE = /^(to cite this article|how to cite|cite this article|cara mengutip)/i;
 
   return {
-    classifyAbstract, abstractParagraphs, pickAbstractTarget, abstractTargetsInCell, isAbstractNoise, RE_ABSTRACT_HEAD,
+    classifyAbstract, abstractParagraphs, abstractLabelSpans, parseRunningHead, tableColumnAligns, isAllCapsText, capsToSentence, collectAcronyms, RE_SIGNOTE, pickAbstractTarget, abstractTargetsInCell, isAbstractNoise, RE_ABSTRACT_HEAD,
     DEFAULT_PROFILE, PRESETS, presetFor, mergeProfile, clone,
     parseInput, parseHtml, splitWhole, wholeHeading, wholeHeadingMap, parseText, classify, classifyReferences, classifyExisting,
     findDuplicateRefs, renumberMap, renumberCitation, RE_CITE_GROUP, refNum, ieeeAutoItalic, paraFormat, finalRuns, prepareItems, prepareEquation, equationOptions, findDisplayLatex, inlineMathSpans, isLostLatex, runsFromOoxml, ooxmlKinds, cleanAttribution, looksLikeEquation, looksLikeAttribution, countWords, plain, normalizeRuns, titleCase, apaAutoItalic, linkUrls,
