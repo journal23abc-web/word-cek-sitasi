@@ -67,7 +67,7 @@
 
   // ---------- tab ----------
   // Navigasi fitur berupa rel ikon di sisi kanan panel (seperti Paperpal).
-  var TABS = ['validator', 'tpl', 'term', 'meta', 'link', 'convert', 'report'];
+  var TABS = ['validator', 'tpl', 'term', 'meta', 'link', 'convert', 'report', 'settings'];
   function showTab(name) {
     document.querySelectorAll('.tab').forEach(function (b) {
       var on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -87,6 +87,7 @@
     var o = opts || {};
     if (state.busy) { state.pending = true; return Promise.resolve(); }
     state.busy = true;
+    $('btnCheck').classList.add('busy');
     if (!o.silent) setStatus('Memeriksa dokumen…', 'busy');
     return WB.readParagraphs().then(function (paras) {
       var hash = hashParas(paras);
@@ -99,6 +100,7 @@
       setStatus('Gagal membaca dokumen: ' + errMsg(e), 'err');
     }).then(function () {
       state.busy = false;
+      $('btnCheck').classList.remove('busy');
       if (state.pending) { state.pending = false; runCheck({ silent: true }); }
     });
 
@@ -1060,6 +1062,12 @@
 
   function tplRules() {
     var r = TC.defaultRules(), saved = settings.tplRules || {};
+    // Aturan lama (sebelum 2026.12.16) menyimpan history.maxMonths = 3 sebagai batas MAKSIMAL. Aturan
+    // sekarang: Received → Accepted MINIMAL 3 bulan, maksimal kosong. Simpanan lama tanpa minMonths dibuang.
+    if (saved.history && !('minMonths' in saved.history)) {
+      saved = Object.assign({}, saved);
+      saved.history = Object.assign({}, saved.history); delete saved.history.maxMonths;
+    }
     Object.keys(saved).forEach(function (k) { r[k] = saved[k] && typeof saved[k] === 'object' ? Object.assign({}, r[k], saved[k]) : saved[k]; });
     return r;
   }
@@ -1662,7 +1670,13 @@
   }
 
   function bind() {
-    $('btnCheck').addEventListener('click', function () { runCheck({ force: true }); });
+    // Ikon "Periksa ulang" di kepala panel: periksa ulang dokumen, lalu tab Template/Istilah bila sedang terbuka.
+    $('btnCheck').addEventListener('click', function () {
+      runCheck({ force: true }).then(function () {
+        if (visible('tpl')) return runTemplate();
+        if (visible('term')) return runTerms();
+      });
+    });
     $('styleSel').addEventListener('change', function () { state.online = {}; runCheck({ force: true }); });
     document.querySelectorAll('.tab').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab); }); });
     document.querySelector('.tabs').addEventListener('keydown', function (e) {
@@ -1672,13 +1686,7 @@
       e.preventDefault();
       var n = tabs[(i + (next ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); showTab(n.dataset.tab);
     });
-    $('btnRailSettings').addEventListener('click', function () {
-      var d = document.querySelector('footer.settings details');
-      d.open = !d.open;
-      $('btnRailSettings').classList.toggle('active', d.open);
-      if (d.open) d.scrollIntoView({ block: 'end', behavior: 'smooth' });
-    });
-    document.querySelector('footer.settings details').addEventListener('toggle', function (e) { $('btnRailSettings').classList.toggle('active', e.target.open); });
+    $('btnTplRulesOpen').addEventListener('click', function () { showTab('settings'); var b = $('tplRulesBox'); if (b) b.scrollIntoView({ block: 'start' }); });
     $('filters').addEventListener('click', function (e) { var c = e.target.closest('.chip'); if (!c) return; state.filter = c.dataset.filter; renderAll(); });
     $('cards').addEventListener('click', onCardClick);
     $('btnAcceptAll').addEventListener('click', acceptAll);

@@ -61,29 +61,66 @@
   }
 
   /* ---------- tampilan kunci ---------- */
+  // Layar kode lisensi: lapisan tembus pandang dengan blur tipis di atas panel, kotak isian semi-transparan
+  // dalam warna tema produk. Panel di belakangnya tetap terlihat, tetapi tidak bisa diklik atau difokus
+  // (pointer-events + atribut inert) sampai lisensi sah. Warna bisa diganti lewat atribut data-aksen.
+  var AKSEN = { sitasi: '#0A7986', template: '#2b579a' };
+  var aksen = '#0A7986';
+  function rgba(hex, a) {
+    var h = String(hex).replace('#', '');
+    if (h.length === 3) h = h.replace(/./g, '$&$&');
+    var n = parseInt(h, 16);
+    if (isNaN(n) || h.length !== 6) return 'rgba(10,121,134,' + a + ')';
+    return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
   function pasangGaya() {
     if (doc.getElementById('lisensi-gaya')) return;
     var s = doc.createElement('style');
     s.id = 'lisensi-gaya';
     s.textContent =
-      'html.lisensi-kunci body>*:not(#lisensi-layar){visibility:hidden!important}' +
-      '#lisensi-layar{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:#fff;color:#1f2328;' +
-      'display:flex;align-items:center;justify-content:center;padding:16px;font:14px/1.5 "Segoe UI",system-ui,sans-serif}' +
-      '#lisensi-layar .kotak{width:100%;max-width:320px}' +
-      '#lisensi-layar h1{font-size:17px;margin:0 0 4px}' +
-      '#lisensi-layar p{margin:0 0 14px;color:#57606a}' +
-      '#lisensi-layar input{width:100%;box-sizing:border-box;padding:9px 10px;font:inherit;font-family:Consolas,monospace;' +
-      'letter-spacing:1px;text-transform:uppercase;border:1px solid #c9d1d9;border-radius:6px}' +
-      '#lisensi-layar button{margin-top:10px;width:100%;padding:9px;font:inherit;font-weight:600;color:#fff;' +
-      'background:#2b579a;border:0;border-radius:6px;cursor:pointer}' +
+      'html.lisensi-kunci body>*:not(#lisensi-layar){pointer-events:none!important;user-select:none!important}' +
+      '#lisensi-layar{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;color:#1B1F24;' +
+      'background:' + rgba(aksen, 0.10) + ';-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px);' +
+      'display:flex;align-items:center;justify-content:center;padding:20px;font:14px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}' +
+      '#lisensi-layar .kotak{width:100%;max-width:320px;box-sizing:border-box;padding:18px 16px 14px;border-radius:12px;' +
+      'background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid ' + rgba(aksen, 0.18) + ';' +
+      'box-shadow:0 2px 4px ' + rgba(aksen, 0.12) + ',0 14px 32px -8px ' + rgba(aksen, 0.38) + '}' +
+      '#lisensi-layar .ikon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;' +
+      'color:' + aksen + ';background:' + rgba(aksen, 0.12) + '}' +
+      '#lisensi-layar h1{font-size:17px;font-weight:700;margin:12px 0 4px}' +
+      '#lisensi-layar p{margin:0 0 12px;font-size:12.5px;color:#4A5160;line-height:1.5}' +
+      '#lisensi-layar label{display:block;font-size:11.5px;font-weight:600;color:#4A5160}' +
+      '#lisensi-layar input{display:block;width:100%;box-sizing:border-box;margin-top:4px;height:38px;padding:0 11px;color:#1B1F24;' +
+      'font:14px Consolas,"Cascadia Mono",monospace;letter-spacing:1.5px;text-transform:uppercase;' +
+      'background:rgba(255,255,255,.55);border:1.5px solid ' + rgba(aksen, 0.55) + ';border-radius:8px;outline:none}' +
+      '#lisensi-layar input::placeholder{color:#7A8290;letter-spacing:1px}' +
+      '#lisensi-layar input:focus{border-color:' + aksen + ';background:rgba(255,255,255,.8);box-shadow:0 0 0 3px ' + rgba(aksen, 0.18) + '}' +
+      '#lisensi-layar.salah input{border-color:#C43A50;box-shadow:0 0 0 3px rgba(196,58,80,.18)}' +
+      '#lisensi-layar button{margin-top:12px;width:100%;min-height:38px;padding:8px;font:inherit;font-size:13.5px;font-weight:600;color:#fff;' +
+      'background:' + aksen + ';border:0;border-radius:8px;cursor:pointer}' +
+      '#lisensi-layar button:hover{filter:brightness(.92)}' +
       '#lisensi-layar button[disabled]{opacity:.6;cursor:default}' +
-      '#lisensi-layar .pesan{min-height:20px;margin-top:10px;color:#cf222e}';
+      '#lisensi-layar .pesan{min-height:18px;margin-top:9px;font-size:12px;line-height:1.45;color:#C43A50}';
     (doc.head || doc.documentElement).appendChild(s);
   }
 
-  function kunciLayar() { pasangGaya(); doc.documentElement.className += ' lisensi-kunci'; }
+  // inert: isi panel di belakang lapisan tidak bisa dicapai dengan Tab selama terkunci.
+  function aturInert(on) {
+    if (!doc.body) return;
+    Array.prototype.forEach.call(doc.body.children, function (el) {
+      if (el.id === 'lisensi-layar') return;
+      if (on) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.setAttribute('data-lisensi-inert', ''); } }
+      else if (el.hasAttribute('data-lisensi-inert')) { el.removeAttribute('inert'); el.removeAttribute('data-lisensi-inert'); }
+    });
+  }
+  function kunciLayar() {
+    pasangGaya();
+    if (!/\blisensi-kunci\b/.test(doc.documentElement.className)) doc.documentElement.className += ' lisensi-kunci';
+    saatSiap(function () { if (/\blisensi-kunci\b/.test(doc.documentElement.className)) aturInert(true); });
+  }
   function bukaLayar() {
     doc.documentElement.className = doc.documentElement.className.replace(/\s*lisensi-kunci/g, '');
+    aturInert(false);
     var el = doc.getElementById('lisensi-layar');
     if (el) el.parentNode.removeChild(el);
   }
@@ -101,23 +138,33 @@
 
         var layar = doc.createElement('div');
         layar.id = 'lisensi-layar';
+        layar.setAttribute('role', 'dialog');
+        layar.setAttribute('aria-modal', 'true');
+        layar.setAttribute('aria-labelledby', 'lisensi-judul');
         layar.innerHTML =
           '<form class="kotak" autocomplete="off">' +
-          '<h1></h1><p>Masukkan kode lisensi Anda. Kode hanya perlu dimasukkan sekali di perangkat ini.</p>' +
-          '<input name="kode" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="40" spellcheck="false">' +
+          '<div class="ikon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/><path d="M15 8l2 2"/></svg></div>' +
+          '<h1 id="lisensi-judul"></h1><p>Masukkan kode lisensi Anda. Kode hanya perlu dimasukkan sekali di perangkat ini.</p>' +
+          '<label for="lisensi-kode">Kode lisensi</label>' +
+          '<input id="lisensi-kode" name="kode" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="40" spellcheck="false" autocomplete="off">' +
           '<button type="submit">Aktifkan</button><div class="pesan" role="alert"></div></form>';
         layar.querySelector('h1').textContent = 'Aktivasi ' + (NAMA[produk] || produk);
-        var form = layar.querySelector('form'), input = form.kode,
+        var form = layar.querySelector('form'), input = form.querySelector('input[name=kode]'),
             tombol = form.querySelector('button'), pesan = form.querySelector('.pesan');
         pesan.textContent = pesanAwal || '';
+        function tandaiSalah(on) { layar.className = on ? 'salah' : ''; if (on) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
+        tandaiSalah(!!pesanAwal);
+        input.addEventListener('input', function () { tandaiSalah(false); });
         doc.body.appendChild(layar);
+        aturInert(true);
         input.focus();
 
         form.addEventListener('submit', function (ev) {
           ev.preventDefault();
           var kode = input.value.trim();
-          if (!kode) { pesan.textContent = 'Kode belum diisi.'; return; }
-          tombol.disabled = true; tombol.textContent = 'Memeriksa…'; pesan.textContent = '';
+          if (!kode) { pesan.textContent = 'Kode belum diisi.'; tandaiSalah(true); return; }
+          tombol.disabled = true; tombol.textContent = 'Memeriksa…'; pesan.textContent = ''; tandaiSalah(false);
           panggil({ aksi: 'aktivasi', kode: kode, produk: produk, device: idPerangkat() })
             .then(function (res) {
               if (res && res.ok && res.token) {
@@ -126,7 +173,7 @@
                 bukaLayar();
                 resolve(true);
               } else {
-                pesan.textContent = (res && res.pesan) || 'Aktivasi gagal.';
+                pesan.textContent = (res && res.pesan) || 'Aktivasi gagal.'; tandaiSalah(true);
               }
             })
             .catch(function () { pesan.textContent = 'Tidak bisa terhubung ke server lisensi. Periksa internet.'; })
@@ -180,5 +227,7 @@
   // Mulai otomatis bila tag <script> punya data-produk
   var tag = doc.currentScript || (function () { var t = doc.getElementsByTagName('script'); return t[t.length - 1]; })();
   var produkOtomatis = tag && tag.getAttribute('data-produk');
+  var aksenTag = tag && tag.getAttribute('data-aksen');
+  aksen = /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(aksenTag || '') ? aksenTag : (AKSEN[produkOtomatis] || aksen);
   if (produkOtomatis) pastikan(produkOtomatis);
 })(this);

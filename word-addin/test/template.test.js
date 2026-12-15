@@ -279,14 +279,29 @@ function hdrDoc(o) {
   return DR.read({ document: '<w:document><w:body>' + body + '<w:sectPr><w:headerReference w:type="first" r:id="h1"/><w:headerReference w:type="default" r:id="h2"/><w:titlePg/><w:pgNumType w:start="5"/></w:sectPr></w:body></w:document>',
     rels: '<Relationships><Relationship Id="h1" Target="header1.xml"/><Relationship Id="h2" Target="header2.xml"/></Relationships>', hf: hf, app: '<Properties><Pages>3</Pages></Properties>' });
 }
-test('article history: tanggal, urutan, jarak maks. 3 bulan, isian templat', function () {
-  var ok = TC.analyze(hdrDoc({}), { today: '2026-11-03' });
-  assert.strictEqual(check(ok, 'hist:gap').status, 'ok');
-  var late = TC.analyze(hdrDoc({ history: ['Received : Jun, 02 2026', 'Revised  : Aug, 16 2026', 'Accepted : Sep, 04 2026'] }), { today: '2026-11-03' });
-  assert.strictEqual(check(late, 'hist:gap').status, 'warn');
-  assert.ok(/lebih 2 hari/.test(check(late, 'hist:gap').detail), check(late, 'hist:gap').detail);
-  var six = TC.analyze(hdrDoc({ history: ['Received : Jun, 02 2026', 'Revised  : Aug, 16 2026', 'Accepted : Sep, 04 2026'] }), { today: '2026-11-03', rules: { history: { maxMonths: 6 } } });
-  assert.strictEqual(check(six, 'hist:gap').status, 'ok', 'batas bisa diubah per jurnal');
+test('article history: tanggal, urutan, jarak antartanggal, isian templat', function () {
+  // Aturan bawaan: Received → Accepted minimal 3 bulan (boleh lebih), Received → Revised minimal 2 bulan,
+  // Revised → Accepted 14–21 hari, Accepted → Published 10–14 hari.
+  var ok = TC.analyze(hdrDoc({ history: ['Received: 2 June 2026', 'Revised: 15 August 2026', 'Accepted: 3 September 2026', 'Published: 15 September 2026'] }), { today: '2026-11-03' });
+  ['hist:gap', 'hist:gap:rev', 'hist:gap:acc', 'hist:gap:pub'].forEach(function (id) { assert.strictEqual(check(ok, id).status, 'ok', id + ': ' + check(ok, id).title); });
+  var early = TC.analyze(hdrDoc({}), { today: '2026-11-03' });
+  assert.strictEqual(check(early, 'hist:gap').status, 'bad');
+  assert.ok(/kurang dari 3 bulan/.test(check(early, 'hist:gap').title), check(early, 'hist:gap').title);
+  assert.ok(/paling cepat 10 April 2026/.test(check(early, 'hist:gap').detail), check(early, 'hist:gap').detail);
+  assert.strictEqual(check(early, 'hist:gap:rev').status, 'bad', 'Received → Revised 23 hari < 2 bulan');
+  assert.strictEqual(check(early, 'hist:gap:acc').status, 'bad', 'Revised → Accepted 27 hari > 21 hari');
+  assert.strictEqual(check(early, 'hist:gap:pub'), undefined, 'tanpa Published tidak dicek');
+  var longer = TC.analyze(hdrDoc({ history: ['Received: 2 January 2026', 'Revised: 10 May 2026', 'Accepted: 28 May 2026'] }), { today: '2026-11-03' });
+  assert.strictEqual(check(longer, 'hist:gap').status, 'ok', 'lebih dari 3 bulan boleh');
+  assert.strictEqual(check(longer, 'hist:gap:rev').status, 'ok');
+  assert.strictEqual(check(longer, 'hist:gap:acc').status, 'ok');
+  var fastRev = TC.analyze(hdrDoc({ history: ['Received: 2 June 2026', 'Revised: 15 August 2026', 'Accepted: 22 August 2026', 'Published: 15 September 2026'] }), { today: '2026-11-03' });
+  assert.ok(/kurang dari 14 hari/.test(check(fastRev, 'hist:gap:acc').title), check(fastRev, 'hist:gap:acc').title);
+  assert.ok(/lebih dari 14 hari/.test(check(fastRev, 'hist:gap:pub').title), check(fastRev, 'hist:gap:pub').title);
+  var capped = TC.analyze(hdrDoc({ history: ['Received: 2 January 2026', 'Revised: 10 July 2026', 'Accepted: 28 July 2026'] }), { today: '2026-11-03', rules: { history: { maxMonths: 6 } } });
+  assert.strictEqual(check(capped, 'hist:gap').status, 'bad', 'batas maksimal bisa diisi per jurnal');
+  var off = TC.analyze(hdrDoc({}), { today: '2026-11-03', rules: { history: { minMonths: null, revisedMinMonths: null, revToAccMinDays: null, revToAccMaxDays: null } } });
+  assert.strictEqual(check(off, 'hist:gap').status, 'info', 'batas kosong = tidak dicek');
   var order = TC.analyze(hdrDoc({ history: ['Received: 10 March 2026; Revised: 2 February 2026; Accepted: 1 January 2026'] }), { today: '2026-11-03' });
   assert.strictEqual(check(order, 'hist:gap').status, 'bad');
   assert.strictEqual(check(order, 'hist:order').status, 'bad');

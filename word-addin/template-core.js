@@ -351,7 +351,7 @@
   function addMonths(x, n) { var t = new Date(Date.UTC(x.y, x.m - 1 + n, 1)), y = t.getUTCFullYear(), m = t.getUTCMonth() + 1; return Date.UTC(y, m - 1, Math.min(x.d, dim(y, m))); }
   var HIST_KEYS = [['received', /^(received|submitted|diterima|dikirim|tanggal\s+masuk|naskah\s+masuk)$/i], ['revised', /^(revised|revision|revisi|direvisi|diperbaiki|accepted\s+after\s+revision)$/i],
     ['accepted', /^(accepted|disetujui|diterima\s+untuk\s+diterbitkan)$/i], ['published', /^(published|available\s+online|diterbitkan|terbit|online)$/i]];
-  var HIST_LABEL = { received: 'Received', revised: 'Revised', accepted: 'Accepted' };
+  var HIST_LABEL = { received: 'Received', revised: 'Revised', accepted: 'Accepted', published: 'Published' };
   var DATE_PLACEHOLDER = /\b(x{2,}|d{2}|mm|yyyy|tt|bb|month|bulan|date)\b|x{2}[-/.]x{2}/i;
 
   function historyLines(model, body, stop) {
@@ -393,7 +393,7 @@
   }
   function historyChecks(model, body, stop, cite, rules, today) {
     var out = [], H = extractHistory(historyLines(model, body, stop)), I = H.items;
-    var hr = Object.assign({ maxMonths: 3, requireRevised: true }, rules.history || {});
+    var hr = Object.assign(defaultRules().history, rules.history || {});
     var any = I.received || I.revised || I.accepted;
     if (!any) {
       out.push({ id: 'hist:none', group: 'history', status: H.label ? 'bad' : 'info', title: H.label ? 'Isi Article History tidak terbaca' : 'Article history tidak ditemukan',
@@ -413,22 +413,40 @@
       detail: placeholders.map(function (h) { return HIST_LABEL[Object.keys(I).filter(function (k) { return I[k] === h; })[0]] + ': "' + h.text + '"'; }).join(' · ') + '. Isi tanggal sebenarnya.', location: histLoc(placeholders[0]) });
     function good(x) { return x && x.date && !x.date.invalid && x.date.t != null; }
     var R = good(I.received) ? I.received.date : null, V = good(I.revised) ? I.revised.date : null, A = good(I.accepted) ? I.accepted.date : null;
-    if (R && A) {
-      var days = Math.round((A.t - R.t) / DAY), limitT = hr.maxMonths ? addMonths(R, hr.maxMonths) : null;
-      var det = fmtDate(R) + ' → ' + fmtDate(A) + ' = ' + days + ' hari (±' + (days / 30.44).toFixed(1).replace('.', ',') + ' bulan).';
-      if (A.t < R.t) out.push({ id: 'hist:gap', group: 'history', status: 'bad', title: 'Accepted lebih awal dari Received', detail: det, location: histLoc(I.accepted) });
-      else if (limitT && A.t > limitT) {
-        var lim = new Date(limitT);
-        out.push({ id: 'hist:gap', group: 'history', status: 'warn', title: 'Received → Accepted lebih dari ' + hr.maxMonths + ' bulan',
-          detail: det + ' Batas ' + hr.maxMonths + ' bulan: ' + fmtDate({ y: lim.getUTCFullYear(), m: lim.getUTCMonth() + 1, d: lim.getUTCDate(), t: limitT }) + ' — lebih ' + Math.round((A.t - limitT) / DAY) + ' hari.', location: histLoc(I.accepted) });
-      } else out.push({ id: 'hist:gap', group: 'history', status: 'ok', title: 'Received → Accepted ' + days + ' hari' + (hr.maxMonths ? ' (≤ ' + hr.maxMonths + ' bulan)' : ''), detail: det, location: histLoc(I.accepted) });
+    var P = good(I.published) ? I.published.date : null;
+    function asDate(t) { var x = new Date(t); return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate(), t: t }; }
+    function months(n) { return String(n).replace('.', ',') + ' bulan'; }
+    function rangeText(lo, hi, unit) { return lo != null && hi != null ? lo + '–' + hi + ' ' + unit : lo != null ? 'minimal ' + lo + ' ' + unit : 'maksimal ' + hi + ' ' + unit; }
+    // Jarak antartanggal Article history. Batas bulan dihitung per kalender (30 Agustus + 3 bulan = 30 November),
+    // batas hari dihitung per hari. Batas yang kosong (null/0) tidak dicek.
+    function gapCheck(id, fromLabel, toLabel, F, T, loc, lo, hi, unit) {
+      var days = Math.round((T.t - F.t) / DAY);
+      var det = fmtDate(F) + ' → ' + fmtDate(T) + ' = ' + days + ' hari' + (unit === 'bulan' ? ' (±' + (days / 30.44).toFixed(1).replace('.', ',') + ' bulan)' : '') + '.';
+      lo = lo || null; hi = hi || null;
+      if (T.t < F.t) { out.push({ id: id, group: 'history', status: 'bad', title: toLabel + ' lebih awal dari ' + fromLabel, detail: det, location: loc }); return; }
+      if (lo == null && hi == null) { out.push({ id: id, group: 'history', status: 'info', title: fromLabel + ' → ' + toLabel + ' ' + days + ' hari', detail: det, location: loc }); return; }
+      var loT = lo == null ? null : unit === 'bulan' ? addMonths(F, lo) : F.t + lo * DAY;
+      var hiT = hi == null ? null : unit === 'bulan' ? addMonths(F, hi) : F.t + hi * DAY;
+      var rule = 'Aturan: ' + rangeText(lo, hi, unit) + '.';
+      if (loT != null && T.t < loT) out.push({ id: id, group: 'history', status: 'bad', title: fromLabel + ' → ' + toLabel + ' kurang dari ' + (unit === 'bulan' ? months(lo) : lo + ' hari'),
+        detail: det + ' ' + rule + ' ' + toLabel + ' paling cepat ' + fmtDate(asDate(loT)) + ' — kurang ' + Math.round((loT - T.t) / DAY) + ' hari.', location: loc });
+      else if (hiT != null && T.t > hiT) out.push({ id: id, group: 'history', status: 'bad', title: fromLabel + ' → ' + toLabel + ' lebih dari ' + (unit === 'bulan' ? months(hi) : hi + ' hari'),
+        detail: det + ' ' + rule + ' ' + toLabel + ' paling lambat ' + fmtDate(asDate(hiT)) + ' — lebih ' + Math.round((T.t - hiT) / DAY) + ' hari.', location: loc });
+      else out.push({ id: id, group: 'history', status: 'ok', title: fromLabel + ' → ' + toLabel + ' ' + days + ' hari (' + rangeText(lo, hi, unit) + ')', detail: det, location: loc });
     }
+    if (R && A) gapCheck('hist:gap', 'Received', 'Accepted', R, A, histLoc(I.accepted), hr.minMonths, hr.maxMonths, 'bulan');
     if (V) {
       var vp = [];
       if (R && V.t < R.t) vp.push('Revised (' + fmtDate(V) + ') lebih awal dari Received (' + fmtDate(R) + ').');
       if (A && V.t > A.t) vp.push('Revised (' + fmtDate(V) + ') setelah Accepted (' + fmtDate(A) + ').');
       if (vp.length) out.push({ id: 'hist:order', group: 'history', status: 'bad', title: 'Urutan tanggal Revised tidak masuk akal', detail: vp.join(' '), location: histLoc(I.revised) });
+      else {
+        if (R) gapCheck('hist:gap:rev', 'Received', 'Revised', R, V, histLoc(I.revised), hr.revisedMinMonths, hr.revisedMaxMonths, 'bulan');
+        if (A) gapCheck('hist:gap:acc', 'Revised', 'Accepted', V, A, histLoc(I.accepted), hr.revToAccMinDays, hr.revToAccMaxDays, 'hari');
+      }
     }
+    if (A && P) gapCheck('hist:gap:pub', 'Accepted', 'Published', A, P, histLoc(I.published), hr.accToPubMinDays, hr.accToPubMaxDays, 'hari');
+    else if (A && I.published && !P) out.push({ id: 'hist:read:published', group: 'history', status: 'bad', title: 'Tanggal Published tidak terbaca', detail: 'Tertulis "' + I.published.text + '". Gunakan pola seperti "30 August 2026" atau "2026-08-30".', location: histLoc(I.published) });
     var issue = issueInfo(model);
     if (A && issue && issue.year) {
       var endT = Date.UTC(+issue.year, issue.month || 12, 0);
@@ -437,9 +455,9 @@
     var todayT = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
     var fut = [['received', R], ['revised', V], ['accepted', A]].filter(function (x) { return x[1] && x[1].t > todayT; });
     if (fut.length) out.push({ id: 'hist:future', group: 'history', status: 'info', title: 'Tanggal di masa depan', detail: fut.map(function (x) { return HIST_LABEL[x[0]] + ' ' + fmtDate(x[1]); }).join(', ') + ' — lewat dari hari ini. Periksa kembali bila bukan jadwal yang disengaja.', location: histLoc(I[fut[0][0]]) });
-    var fmts = [R, V, A].filter(Boolean).map(function (x) { return x.fmt; });
+    var fmts = [R, V, A, P].filter(Boolean).map(function (x) { return x.fmt; });
     if (fmts.filter(function (f, i, a) { return a.indexOf(f) === i; }).length > 1) out.push({ id: 'hist:format', group: 'history', status: 'warn', title: 'Format tanggal tidak seragam',
-      detail: ['received', 'revised', 'accepted'].filter(function (k) { return I[k]; }).map(function (k) { return HIST_LABEL[k] + ': ' + I[k].text; }).join(' · ') + '.', location: histLoc(I.received) });
+      detail: ['received', 'revised', 'accepted', 'published'].filter(function (k) { return I[k] && (k !== 'published' || P); }).map(function (k) { return HIST_LABEL[k] + ': ' + I[k].text; }).join(' · ') + '.', location: histLoc(I.received) });
     if (cite && cite.year && A && String(A.y) !== cite.year && !(issue && issue.year === cite.year)) out.push({ id: 'hist:year', group: 'history', status: 'warn', title: 'Tahun Accepted berbeda dengan tahun di How to cite', detail: 'Accepted ' + A.y + ', How to cite ' + cite.year + '.', location: histLoc(I.accepted) });
     return out;
   }
@@ -715,7 +733,10 @@
       conclusion: { min: null, max: null },
       total: { min: null, max: null },
       keywords: { min: 3, max: 6 },
-      history: { maxMonths: 3, requireRevised: true },
+      // Article history: Received → Accepted minimal 3 bulan (boleh lebih), Received → Revised 2 bulan,
+      // Revised → Accepted 2–3 minggu, Accepted → Published 10–14 hari. Kosong = tidak dicek.
+      history: { minMonths: 3, maxMonths: null, revisedMinMonths: 2, revisedMaxMonths: null, revToAccMinDays: 14, revToAccMaxDays: 21,
+        accToPubMinDays: 10, accToPubMaxDays: 14, requireRevised: true },
       countTables: true, totalIncludesNotes: true
     };
   }

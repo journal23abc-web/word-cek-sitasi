@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <!-- Versi aset: ganti nilai ?v= di bawah setiap rilis supaya Word & GitHub Pages tidak memakai skrip lama dari cache. -->
-  <meta name="cek-sitasi-version" content="2026.11.03-1">
+  <meta name="cek-sitasi-version" content="2026.12.16-1">
   <title>Cek Sitasi</title>
   <!-- Office.js — wajib dari CDN resmi Microsoft -->
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <script src="license.js?v=1" data-produk="sitasi"></script>
-  <link rel="stylesheet" href="taskpane.css?v=2026.12.15-3">
+  <script src="license.js?v=2" data-produk="sitasi"></script>
+  <link rel="stylesheet" href="taskpane.css?v=2026.12.16-1">
 </head>
 <body>
 <div class="shell">
@@ -32,13 +32,23 @@
         <option value="harvard">Harvard (umum)</option>
         <option value="harvard-emerald">Harvard (Emerald)</option>
       </select>
-      <button id="btnCheck" class="primary btn-check" type="button" title="Periksa ulang dokumen">
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8 2.5a5.5 5.5 0 0 1 4.9 3H11a.75.75 0 0 0 0 1.5h3.25a.75.75 0 0 0 .75-.75V3a.75.75 0 0 0-1.5 0v1.38A7 7 0 1 0 15 8a.75.75 0 0 0-1.5 0A5.5 5.5 0 1 1 8 2.5Z"/></svg>
-        <span>Periksa</span>
+      <button id="btnCheck" class="ibtn" type="button" aria-label="Periksa ulang" data-label="Periksa ulang">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
       </button>
     </div>
   </header>
-
+  <nav class="rail tabs" role="tablist" aria-label="Fitur" aria-orientation="vertical"><div class="fpill">
+    <button role="tab" id="tab-btn-validator" aria-controls="tab-validator" aria-selected="true" class="tab active" data-tab="validator" data-label="Validator"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 9.7C8 19.3 5 15.5 5 11V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span class="rl">Validator</span><span id="tabCount" class="count"></span></button>
+    <button role="tab" id="tab-btn-tpl" aria-controls="tab-tpl" aria-selected="false" class="tab" data-tab="tpl" data-label="Template"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg><span class="rl">Template</span><span id="tplCount" class="count"></span></button>
+    <button role="tab" id="tab-btn-term" aria-controls="tab-term" aria-selected="false" class="tab" data-tab="term" data-label="Istilah"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l4.5-12h1L14 19"/><path d="M5.7 15h6.6"/><path d="M15 12.5a2.5 2.5 0 1 1 5 0V19M20 16.2c-.7 1.7-4.6 2.3-4.6.1 0-1.9 2.7-1.9 4.6-2.1"/></svg><span class="rl">Istilah</span><span id="termCount" class="count"></span></button>
+    <button role="tab" id="tab-btn-meta" aria-controls="tab-meta" aria-selected="false" class="tab" data-tab="meta" data-label="Metadata"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><span class="rl">Metadata</span></button>
+    <button role="tab" id="tab-btn-link" aria-controls="tab-link" aria-selected="false" class="tab" data-tab="link" data-label="Tautkan"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="rl">Tautkan</span></button>
+    <button role="tab" id="tab-btn-convert" aria-controls="tab-convert" aria-selected="false" class="tab" data-tab="convert" data-label="Konversi"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span class="rl">Konversi</span></button>
+    <button role="tab" id="tab-btn-report" aria-controls="tab-report" aria-selected="false" class="tab" data-tab="report" data-label="Laporan"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg><span class="rl">Laporan</span></button>
+    <span class="fsep" aria-hidden="true"></span>
+    <button role="tab" id="tab-btn-settings" aria-controls="tab-settings" aria-selected="false" class="tab" data-tab="settings" data-label="Setelan"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="rl">Setelan</span></button>
+  </div>
+  </nav>
   </div>
 
   <div id="status" class="status" role="status" aria-live="polite"></div>
@@ -103,30 +113,10 @@
       <div id="tplReportResult" class="result"></div>
     </div>
 
-    <details class="fold" id="tplRulesBox">
-      <summary>Aturan template</summary>
-      <div class="fold-body">
-        <p class="fine">Kosongkan batas yang tidak disyaratkan jurnal — bagian itu hanya ditampilkan jumlahnya. Tersimpan di perangkat ini.</p>
-        <table class="rules-tbl">
-          <thead><tr><th>Bagian</th><th>Min</th><th>Maks</th></tr></thead>
-          <tbody>
-            <tr><td>Judul</td><td><input type="number" min="0" data-rule="title.min" aria-label="Judul minimal"></td><td><input type="number" min="0" data-rule="title.max" aria-label="Judul maksimal"></td></tr>
-            <tr><td>Abstrak</td><td><input type="number" min="0" data-rule="abstract.min" aria-label="Abstrak minimal"></td><td><input type="number" min="0" data-rule="abstract.max" aria-label="Abstrak maksimal"></td></tr>
-            <tr><td>Introduction</td><td><input type="number" min="0" data-rule="introduction.min" aria-label="Introduction minimal"></td><td><input type="number" min="0" data-rule="introduction.max" aria-label="Introduction maksimal"></td></tr>
-            <tr><td>Method</td><td><input type="number" min="0" data-rule="method.min" aria-label="Method minimal"></td><td><input type="number" min="0" data-rule="method.max" aria-label="Method maksimal"></td></tr>
-            <tr><td>Results &amp; Discussion</td><td><input type="number" min="0" data-rule="results_discussion.min" aria-label="Results and Discussion minimal"></td><td><input type="number" min="0" data-rule="results_discussion.max" aria-label="Results and Discussion maksimal"></td></tr>
-            <tr><td>Conclusion</td><td><input type="number" min="0" data-rule="conclusion.min" aria-label="Conclusion minimal"></td><td><input type="number" min="0" data-rule="conclusion.max" aria-label="Conclusion maksimal"></td></tr>
-            <tr><td>Total naskah</td><td><input type="number" min="0" data-rule="total.min" aria-label="Total minimal"></td><td><input type="number" min="0" data-rule="total.max" aria-label="Total maksimal"></td></tr>
-            <tr><td>Jumlah kata kunci</td><td><input type="number" min="0" data-rule="keywords.min" aria-label="Kata kunci minimal"></td><td><input type="number" min="0" data-rule="keywords.max" aria-label="Kata kunci maksimal"></td></tr>
-          </tbody>
-        </table>
-        <div class="rule-line"><label for="ruleHistMonths">Received → Accepted maks.</label> <input type="number" min="0" id="ruleHistMonths" data-rule="history.maxMonths" aria-label="Jarak Received ke Accepted maksimal (bulan)"> bulan <span class="fine">(kosong/0 = tidak dicek)</span></div>
-        <label class="check"><input type="checkbox" data-rule="history.requireRevised"> Article history wajib ada tanggal Revised</label>
-        <label class="check"><input type="checkbox" data-rule="countTables"> Hitung isi tabel dalam jumlah kata bagian</label>
-        <label class="check"><input type="checkbox" data-rule="totalIncludesNotes"> Total termasuk kotak teks, catatan kaki &amp; catatan akhir</label>
-        <button id="btnTplDefaults" class="text-btn" type="button">Kembalikan bawaan</button>
-      </div>
-    </details>
+    <div class="cta-strip rules-link">
+      <span id="tplRulesHint">Batas kata &amp; article history mengikuti aturan template di Setelan.</span>
+      <button id="btnTplRulesOpen" class="text-btn strong" type="button">Ubah aturan →</button>
+    </div>
     <details class="fold">
       <summary>Tentang perhitungan</summary>
       <div class="fold-body">
@@ -360,56 +350,77 @@
       </div>
     </details>
   </section>
-  </main>
 
-  <footer class="settings">
-    <details>
-      <summary>
-        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM6.9.8h2.2l.4 1.9c.5.2.9.4 1.3.8l1.9-.6 1.1 1.9-1.5 1.3a5 5 0 0 1 0 1.8l1.5 1.3-1.1 1.9-1.9-.6c-.4.3-.8.6-1.3.8l-.4 1.9H6.9l-.4-1.9a5 5 0 0 1-1.3-.8l-1.9.6-1.1-1.9 1.5-1.3a5 5 0 0 1 0-1.8L2.2 4.8l1.1-1.9 1.9.6c.4-.3.8-.6 1.3-.8L6.9.8Z"/></svg>
-        Pengaturan
-      </summary>
-      <div class="settings-body">
-        <label class="check"><input type="checkbox" id="setAuto" checked> Perbarui hasil otomatis saat dokumen berubah (semua fitur)</label>
-        <label class="check"><input type="checkbox" id="setUnderline" checked> Garis bawah saran di dokumen (Word Microsoft 365)</label>
-        <label class="check"><input type="checkbox" id="setOnline" checked> Cari &amp; verifikasi referensi online (CrossRef)</label>
-        <label class="check"><input type="checkbox" id="setTrack"> Terapkan perbaikan sebagai Track Changes</label>
-        <p class="fine">Versi add-in: <b id="appVersion">2026.11.03-1</b>. Bila fitur baru belum muncul, tutup lalu buka lagi panel ini (atau mulai ulang Word).</p>
-        <p class="fine">Teks naskah diproses di perangkat Anda. Saat cek online aktif, hanya judul/penulis/tahun/DOI referensi yang dikirim ke api.crossref.org.</p>
-      </div>
-    </details>
-  </footer>
+  <!-- ================= SETELAN ================= -->
+  <section id="tab-settings" class="pane" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+    <div class="group-h">Pemeriksaan</div>
+    <div class="box settings-body">
+      <label class="check"><input type="checkbox" id="setAuto" checked> Perbarui hasil otomatis saat dokumen berubah (semua fitur)</label>
+      <label class="check"><input type="checkbox" id="setUnderline" checked> Garis bawah saran di dokumen (Word Microsoft 365)</label>
+      <label class="check"><input type="checkbox" id="setOnline" checked> Cari &amp; verifikasi referensi online (CrossRef)</label>
+      <label class="check"><input type="checkbox" id="setTrack"> Terapkan perbaikan sebagai Track Changes</label>
+    </div>
+    <div class="group-h">Aturan template jurnal</div>
+    <div class="box" id="tplRulesBox">
+        <p class="fine">Kosongkan batas yang tidak disyaratkan jurnal — bagian itu hanya ditampilkan jumlahnya. Tersimpan di perangkat ini.</p>
+        <table class="rules-tbl">
+          <thead><tr><th>Bagian</th><th>Min</th><th>Maks</th></tr></thead>
+          <tbody>
+            <tr><td>Judul</td><td><input type="number" min="0" data-rule="title.min" aria-label="Judul minimal"></td><td><input type="number" min="0" data-rule="title.max" aria-label="Judul maksimal"></td></tr>
+            <tr><td>Abstrak</td><td><input type="number" min="0" data-rule="abstract.min" aria-label="Abstrak minimal"></td><td><input type="number" min="0" data-rule="abstract.max" aria-label="Abstrak maksimal"></td></tr>
+            <tr><td>Introduction</td><td><input type="number" min="0" data-rule="introduction.min" aria-label="Introduction minimal"></td><td><input type="number" min="0" data-rule="introduction.max" aria-label="Introduction maksimal"></td></tr>
+            <tr><td>Method</td><td><input type="number" min="0" data-rule="method.min" aria-label="Method minimal"></td><td><input type="number" min="0" data-rule="method.max" aria-label="Method maksimal"></td></tr>
+            <tr><td>Results &amp; Discussion</td><td><input type="number" min="0" data-rule="results_discussion.min" aria-label="Results and Discussion minimal"></td><td><input type="number" min="0" data-rule="results_discussion.max" aria-label="Results and Discussion maksimal"></td></tr>
+            <tr><td>Conclusion</td><td><input type="number" min="0" data-rule="conclusion.min" aria-label="Conclusion minimal"></td><td><input type="number" min="0" data-rule="conclusion.max" aria-label="Conclusion maksimal"></td></tr>
+            <tr><td>Total naskah</td><td><input type="number" min="0" data-rule="total.min" aria-label="Total minimal"></td><td><input type="number" min="0" data-rule="total.max" aria-label="Total maksimal"></td></tr>
+            <tr><td>Jumlah kata kunci</td><td><input type="number" min="0" data-rule="keywords.min" aria-label="Kata kunci minimal"></td><td><input type="number" min="0" data-rule="keywords.max" aria-label="Kata kunci maksimal"></td></tr>
+          </tbody>
+        </table>
+        <div class="sub-h">Article history</div>
+        <table class="rules-tbl hist-tbl">
+          <thead><tr><th>Jarak</th><th>Min</th><th>Maks</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Received → Accepted</td><td><input type="number" min="0" data-rule="history.minMonths" aria-label="Received ke Accepted minimal (bulan)"></td><td><input type="number" min="0" data-rule="history.maxMonths" aria-label="Received ke Accepted maksimal (bulan)"></td><td class="unit">bulan</td></tr>
+            <tr><td>Received → Revised</td><td><input type="number" min="0" data-rule="history.revisedMinMonths" aria-label="Received ke Revised minimal (bulan)"></td><td><input type="number" min="0" data-rule="history.revisedMaxMonths" aria-label="Received ke Revised maksimal (bulan)"></td><td class="unit">bulan</td></tr>
+            <tr><td>Revised → Accepted</td><td><input type="number" min="0" data-rule="history.revToAccMinDays" aria-label="Revised ke Accepted minimal (hari)"></td><td><input type="number" min="0" data-rule="history.revToAccMaxDays" aria-label="Revised ke Accepted maksimal (hari)"></td><td class="unit">hari</td></tr>
+            <tr><td>Accepted → Published</td><td><input type="number" min="0" data-rule="history.accToPubMinDays" aria-label="Accepted ke Published minimal (hari)"></td><td><input type="number" min="0" data-rule="history.accToPubMaxDays" aria-label="Accepted ke Published maksimal (hari)"></td><td class="unit">hari</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">Bawaan: Received → Accepted minimal 3 bulan (boleh lebih), Received → Revised 2 bulan, Revised → Accepted 2–3 minggu (14–21 hari), Accepted → Published 10–14 hari. Kosongkan untuk tidak memeriksa.</p>
+        <label class="check"><input type="checkbox" data-rule="history.requireRevised"> Article history wajib ada tanggal Revised</label>
+        <label class="check"><input type="checkbox" data-rule="countTables"> Hitung isi tabel dalam jumlah kata bagian</label>
+        <label class="check"><input type="checkbox" data-rule="totalIncludesNotes"> Total termasuk kotak teks, catatan kaki &amp; catatan akhir</label>
+        <button id="btnTplDefaults" class="text-btn" type="button">Kembalikan bawaan</button>
+          </div>
+    <div class="group-h">Tentang</div>
+    <div class="box">
+      <p class="fine">Versi add-in: <b id="appVersion">2026.12.16-1</b>. Bila fitur baru belum muncul, tutup lalu buka lagi panel ini (atau mulai ulang Word).</p>
+      <p class="fine">Teks naskah diproses di perangkat Anda. Saat cek online aktif, hanya judul/penulis/tahun/DOI referensi yang dikirim ke api.crossref.org.</p>
+    </div>
+  </section>
+  </main>
 </div>
-  <nav class="rail tabs" role="tablist" aria-label="Fitur" aria-orientation="vertical">
-    <button role="tab" id="tab-btn-validator" aria-controls="tab-validator" aria-selected="true" class="tab active" data-tab="validator" title="Validator"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 9.7C8 19.3 5 15.5 5 11V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span class="rl">Validator</span><span id="tabCount" class="count"></span></button>
-    <button role="tab" id="tab-btn-tpl" aria-controls="tab-tpl" aria-selected="false" class="tab" data-tab="tpl" title="Template"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg><span class="rl">Template</span><span id="tplCount" class="count"></span></button>
-    <button role="tab" id="tab-btn-term" aria-controls="tab-term" aria-selected="false" class="tab" data-tab="term" title="Istilah"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19l4.5-12h1L14 19"/><path d="M5.7 15h6.6"/><path d="M15 12.5a2.5 2.5 0 1 1 5 0V19M20 16.2c-.7 1.7-4.6 2.3-4.6.1 0-1.9 2.7-1.9 4.6-2.1"/></svg><span class="rl">Istilah</span><span id="termCount" class="count"></span></button>
-    <button role="tab" id="tab-btn-meta" aria-controls="tab-meta" aria-selected="false" class="tab" data-tab="meta" title="Metadata"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg><span class="rl">Metadata</span></button>
-    <button role="tab" id="tab-btn-link" aria-controls="tab-link" aria-selected="false" class="tab" data-tab="link" title="Tautkan"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="rl">Tautkan</span></button>
-    <button role="tab" id="tab-btn-convert" aria-controls="tab-convert" aria-selected="false" class="tab" data-tab="convert" title="Konversi"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span class="rl">Konversi</span></button>
-    <button role="tab" id="tab-btn-report" aria-controls="tab-report" aria-selected="false" class="tab" data-tab="report" title="Laporan"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg><span class="rl">Laporan</span></button>
-    <span class="rail-gap"></span>
-    <button id="btnRailSettings" class="rail-btn" type="button" title="Pengaturan"><svg class="ri" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="rl">Setelan</span></button>
-  </nav>
+
 </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="../engine.js?v=2026.12.15-3"></script>
-  <script src="../bibliography-engine.js?v=2026.12.15-3"></script>
-  <script src="../converter-engine.js?v=2026.12.15-3"></script>
-  <script src="../link-engine.js?v=2026.12.15-3"></script>
-  <script src="../scopus-engine.js?v=2026.12.15-3"></script>
-  <script src="vendor/jszip.min.js?v=2026.12.15-3"></script>
-  <script src="docx-linker.js?v=2026.12.15-3"></script>
-  <script src="addin-core.js?v=2026.12.15-3"></script>
-  <script src="citation-managers.js?v=2026.12.15-3"></script>
-  <script src="report-core.js?v=2026.12.15-3"></script>
-  <script src="docx-commenter.js?v=2026.12.15-3"></script>
-  <script src="docx-reader.js?v=2026.12.15-3"></script>
-  <script src="template-core.js?v=2026.12.15-3"></script>
-  <script src="term-core.js?v=2026.12.15-3"></script>
-  <script src="word-bridge.js?v=2026.12.15-3"></script>
-  <script src="mock-bridge.js?v=2026.12.15-3"></script>
-  <script src="taskpane.js?v=2026.12.15-3"></script>
+  <script src="../engine.js?v=2026.12.16-1"></script>
+  <script src="../bibliography-engine.js?v=2026.12.16-1"></script>
+  <script src="../converter-engine.js?v=2026.12.16-1"></script>
+  <script src="../link-engine.js?v=2026.12.16-1"></script>
+  <script src="../scopus-engine.js?v=2026.12.16-1"></script>
+  <script src="vendor/jszip.min.js?v=2026.12.16-1"></script>
+  <script src="docx-linker.js?v=2026.12.16-1"></script>
+  <script src="addin-core.js?v=2026.12.16-1"></script>
+  <script src="citation-managers.js?v=2026.12.16-1"></script>
+  <script src="report-core.js?v=2026.12.16-1"></script>
+  <script src="docx-commenter.js?v=2026.12.16-1"></script>
+  <script src="docx-reader.js?v=2026.12.16-1"></script>
+  <script src="template-core.js?v=2026.12.16-1"></script>
+  <script src="term-core.js?v=2026.12.16-1"></script>
+  <script src="word-bridge.js?v=2026.12.16-1"></script>
+  <script src="mock-bridge.js?v=2026.12.16-1"></script>
+  <script src="taskpane.js?v=2026.12.16-1"></script>
 </body>
 </html>
