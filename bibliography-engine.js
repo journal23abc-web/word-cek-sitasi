@@ -266,11 +266,25 @@
   function ieeeEditors(s) {
     return s.replace(/,\s*&\s*/g, ' and ').replace(/\s*&\s*/g, ' and ');
   }
+  // Penanda yang pasti nomor artikel, bukan halaman: kode berawalan huruf kecil ("pgae034",
+  // "eadh1850", "e0251234"), atau angka yang sama dengan ekor DOI-nya (iScience 103364 →
+  // 10.1016/j.isci.2021.103364). Halaman tunggal biasa tetap ambigu.
+  function isArticleIdentifier(locator, doi) {
+    if (!locator || /[–-]/.test(locator)) return false;
+    if (/^[a-z]+\d+$/.test(locator)) return true;
+    var d = String(doi || '').toLowerCase(), l = locator.toLowerCase();
+    if (!d) return false;
+    var esc = function(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    return new RegExp('[./]' + esc(l) + '$').test(d) || (/^e./.test(l) && new RegExp('[./]' + esc(l.slice(1)) + '$').test(d));
+  }
   function parseDetails(part, m) {
     var desc = part.match(/\s*\[([^\]]+)\]\s*$/);
     if (desc) { m.description = desc[1]; part = part.slice(0, desc.index); }
     var details = part.match(/\s*\(([^()]*)\)\s*$/);
-    if (details && /(?:\bed\.|\bVols?\.|\bVersion\b|\bNo\.|\bPatent\b|\bStandard\b|\bTrans\.|\bReport\b|\bSeason\b)/i.test(details[1])) {
+    // Nomor laporan berbentuk kode lembaga ("NIST AI 100-1", "NIST SP 800-53", "WHO/2021.1")
+    // juga keterangan, bukan bagian judul miring. Versi saja ("AI RMF 1.0") tetap judul.
+    var reportCode = details && /^\p{Lu}[\p{Lu}&.]*(?:\s+\p{Lu}[\p{Lu}&.]*)*\s+(?:\p{Lu}+\s+)?\d+[-–]\d+[\w.]*$|^\p{Lu}[\p{Lu}.]*\/[\w./-]*\d[\w./-]*$/u.test(details[1].trim());
+    if (details && (reportCode || /(?:\bed\.|\bVols?\.|\bVersion\b|\bNo\.|\bPatent\b|\bStandard\b|\bTrans\.|\bReport\b|\bSeason\b)/i.test(details[1]))) {
       m.details = details[1]; part = part.slice(0, details.index);
       var ed = m.details.match(/(?:^|;\s*)([^;]*?\bed\.)/i); if (ed) m.edition = ed[1];
       var bv = m.details.match(/^Vols?\.\s*(.+)$/i); if (bv) m.bookVolumes = bv[1];
@@ -387,7 +401,7 @@
         m.journal = j[1]; m.volume = j[2] || null; m.issue = j[3] || null;
         if (j[5]) {
           var locator = j[5].replace(/\s*[-–]\s*/g, '–');
-          if (j[4] || /^e\d+/i.test(locator)) m.articleNumber = locator;
+          if (j[4] || /^e\d+/i.test(locator) || isArticleIdentifier(locator, m.doi)) m.articleNumber = locator;
           else { m.pages = locator; m.ambiguousLocator = !/[–-]/.test(locator); }
         }
       } else {
@@ -424,6 +438,13 @@
       m.series = producers ? producers[2] : series[0]; m.producers = producers ? producers[1] : null; m.production = series[1];
     }
     if (m.completeAuthors) m.authorCount = m.authors.length;
+    // Peraturan yang terbit di lembaran resmi (Official Journal of the EU, Federal Register,
+    // Lembaran Negara) bukan artikel jurnal: "L 2024/1689" adalah nomor terbitan, bukan volume
+    // yang dicetak miring. Formatnya bergantung yurisdiksi → tinjauan manual.
+    if (!opt.type && (/^(?:Official Journal of the European (?:Union|Communities)|Federal Register|Lembaran Negara|Berita Negara|Gazette\b)/i.test(m.journal || '') ||
+        /^(?:Regulation|Directive|Decision)\s+\((?:EU|EC|EEC|Euratom)\)/i.test(m.title || ''))) {
+      m.type = 'legal'; m.ambiguousLocator = false;
+    }
     return applyDetails(m, opt);
   }
   function applyDetails(m, opt) {
@@ -739,6 +760,7 @@
     var trusted = matched.length === 1;
     var m = enrich(ref.raw, ref.styleId || styleId, trusted ? matched[0].model : display, opt.details || null, trusted);
     if (m.type === 'unknown' && !m.description && !(opt.details && opt.details.type) && ref.sourceType !== 'unknown') m.type = ref.sourceType === 'website' ? 'webpage' : ref.sourceType;
+    if (ref.isLegal) { m.type = 'legal'; if (!m.title) m.title = ref.title || ref.firstAuthor; }
     var raw = ref.raw, type = m.type || 'unknown';
     var coverage = !TYPES[type] || MANUAL_TYPES.test(type) || m.noAuthor ? 'manual' : styleId === 'harvard' ? 'basic' : 'structured';
     function add(id, title, description, severity, field) {
@@ -757,6 +779,15 @@
     if (!m.year && styleId !== 'mla9') add('missing-date', 'Tanggal sumber belum terbaca', 'Periksa tanggal terbit. Gunakan penanda tanpa tanggal sesuai gaya bila sumber memang tidak mencantumkannya.');
     if (/https?:\/\/(?:dx\.)?doi\.org\/https?:\/\//i.test(raw)) add('doi-url', 'URL DOI berulang', 'Awalan https://doi.org/ tidak boleh diikuti URL DOI lain.', 'error', 'doi');
     if (m.doi && styleId === 'apa7' && !/https:\/\/doi\.org\/10\./i.test(raw)) add('doi-format', 'Format DOI APA 7', 'Tuliskan DOI sebagai URL https://doi.org/' + m.doi + '.', 'suggestion', 'doi');
+    if (styleId === 'apa7' && m.authors.length === 1 && m.authors[0].institutional && !/^(?:journal-article|magazine-article|newspaper-article|legal)$/.test(type)) {
+      var org = clean(m.authors[0].last || '').replace(/\.$/, ''), pubName = clean(m.publisher || m.source || '').replace(/\.$/, '');
+      var orgAcr = CE.deriveInstitutionalAcronym ? CE.deriveInstitutionalAcronym(org) : null;
+      var pubAcr = CE.deriveInstitutionalAcronym ? CE.deriveInstitutionalAcronym(pubName) : null;
+      var sameName = pubName && org && pubName.toLowerCase() === org.toLowerCase();
+      var acronymOfPublisher = pubName && org && !sameName && /^[\p{Lu}]{2,}$/u.test(org) && pubAcr === org.toLowerCase();
+      if (sameName) add('publisher-same-as-author', 'Penerbit sama dengan penulis', 'APA 7 (§9.25): jika kelompok penulis juga penerbitnya, nama penerbit dihilangkan agar tidak ditulis dua kali.', 'suggestion', 'publisher');
+      if (acronymOfPublisher) add('group-author-abbreviation', 'Singkatan kelompok penulis di daftar referensi', 'APA 7 (§9.11) menulis nama lengkap kelompok penulis di daftar referensi ("' + pubName + '"); singkatan "' + org + '" cukup dipakai di teks setelah diperkenalkan. Penerbit yang sama dengan penulis kemudian dihilangkan. Perubahan ini memengaruhi urutan alfabetis, jadi perbaiki manual.', 'suggestion', 'authors');
+    }
     if (BOOK_TYPES.test(type) || REPORT_TYPES.test(type)) {
       var sameOrgPossible = m.authors.length === 1 && m.authors[0].institutional && styleId === 'apa7';
       if (!sameOrgPossible) missing('publisher', 'Penerbit/institusi', m.publisher || m.source);

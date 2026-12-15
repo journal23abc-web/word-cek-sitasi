@@ -220,12 +220,12 @@
 
   function compareAuthorDateRefs(a, b, sourceStyleId, resolveInstitution) {
     function firstKey(ref) {
-      var value = ref.isInstitutional && resolveInstitution ? resolveInstitution(ref.firstAuthor) : surnamesFromRef(ref, sourceStyleId)[0] || ref.firstAuthor || '';
-      return value.toLowerCase().replace(/^(the|a|an)\s+/i, '');
+      var value = ref.isLegal && CE.legalSortName ? CE.legalSortName(ref.firstAuthor) : ref.isInstitutional && resolveInstitution ? resolveInstitution(ref.firstAuthor) : surnamesFromRef(ref, sourceStyleId)[0] || ref.firstAuthor || '';
+      return value.toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(the|a|an)\s+/i, '');
     }
     var first = firstKey(a).localeCompare(firstKey(b), 'en');
     if (first) return first;
-    var aa = canonicalAuthorsFromRef(a, sourceStyleId), bb = canonicalAuthorsFromRef(b, sourceStyleId);
+    var aa = a.isLegal || b.isLegal ? [] : canonicalAuthorsFromRef(a, sourceStyleId), bb = a.isLegal || b.isLegal ? [] : canonicalAuthorsFromRef(b, sourceStyleId);
     for (var i = 0; i < Math.min(aa.length, bb.length); i++) {
       var name = aa[i].last.localeCompare(bb[i].last, 'en', { sensitivity: 'base' }) || aa[i].given.join(' ').localeCompare(bb[i].given.join(' '), 'en', { sensitivity: 'base' });
       if (name) return name;
@@ -552,6 +552,13 @@
       var extra = (details || []).filter(function(d) { return d.line === ref.raw; });
       ref.bibliography = BE.enrich(ref.raw, entry ? sourceStyleId : (ref.styleId || sourceStyleId), entry ? entry.model : bibliographyFromRef(ref, sourceStyleId), extra.length === 1 ? extra[0] : null, !!entry);
       if (entry) restored++;
+      if (ref.isLegal) {
+        // Nama resmi dokumen hukum tetap utuh; jangan diganti hasil pembacaan penulis/judul.
+        ref.bibliography.type = 'legal'; ref.bibliography.noAuthor = false; ref.bibliography.title = ref.title;
+        ref.bibliography.authors = [{ last: ref.firstAuthor, given: [], institutional: true }];
+        ref.styleId = sourceStyleId;
+        return;
+      }
       // Resolve citations against all the known names, including names suppressed in IEEE.
       ref.authors = ref.bibliography.authors.map(function(a, i) { return a.institutional ? a.last : renderAuthorForStyle(a.last, a.given, sourceStyleId, i ? 'other' : 'first'); });
       if (ref.bibliography.noAuthor) ref.authors = [ref.bibliography.title];
@@ -564,7 +571,35 @@
     return restored;
   }
 
+  // Dokumen hukum: format bergantung yurisdiksi, dan nama resminya ("Cybercrimes (Prohibition,
+  // Prevention, etc.) Act") tidak boleh dipotong oleh pembaca unsur bibliografi biasa. Nama,
+  // tahun, dan keterangan lain dipertahankan apa adanya; hanya tata letak gaya yang berubah.
+  function renderLegalReference(ref, targetStyleId, number) {
+    var legalModel = ref.bibliography && ref.bibliography.type === 'legal';
+    if (!ref.isLegal && !legalModel) return null;
+    var raw = ref.raw.trim().replace(/^\[\d+\]\s*|^\d+\.\s+/, '');
+    // Gaya sama → teks asli dipertahankan persis; tidak ada templat yang bisa dipastikan.
+    if (ref.styleId === targetStyleId) return { line: raw, runs: null };
+    var dateMatch = raw.match(/\((\d{4}[a-z]?)(?:,\s*([^)]*))?\)\.?\s*/);
+    var name = ref.firstAuthor || ref.title || '';
+    var year = ref.citationYear || ref.year || (dateMatch && dateMatch[1]) || 'n.d.';
+    var note = dateMatch && dateMatch[2] ? dateMatch[2] : '';
+    var rest = dateMatch ? raw.slice(dateMatch.index + dateMatch[0].length).trim().replace(/\.$/, '') : '';
+    var line;
+    if (targetStyleId === 'ieee' || targetStyleId === 'vancouver') {
+      var lead = targetStyleId === 'ieee' ? '[' + number + '] ' : number + '. ';
+      line = lead + name + (rest ? ', ' + rest : '') + ', ' + year + (note ? ' (' + note + ')' : '') + '.';
+    } else if (targetStyleId === 'harvard') {
+      line = name + ' (' + year + (note ? ', ' + note : '') + ')' + (rest ? ' ' + rest + '.' : '.');
+    } else {
+      line = name + ' (' + year + (note ? ', ' + note : '') + ').' + (rest ? ' ' + rest + '.' : '');
+    }
+    return { line: line, runs: [{ text: line, italic: false }] };
+  }
+
   function renderBibliography(ref, targetStyleId, number, renderOptions) {
+    var legal = renderLegalReference(ref, targetStyleId, number);
+    if (legal) return legal;
     var m = ref.bibliography;
     if (!m) return null;
     var authors = m.noAuthor ? '' : renderAuthorListForReference(ref, 'apa7', targetStyleId);
@@ -812,10 +847,20 @@
           else {
             start = span.start; end = span.end; raw = span.raw;
             var cleanAuthors = c.authors.replace(/\s*et\s+al\.?/i, '');
-            var authorsArr = CE.splitOnSeparators(cleanAuthors);
+            var authorsArr = CE.splitCitationAuthorNames ? CE.splitCitationAuthorNames(cleanAuthors) : CE.splitOnSeparators(cleanAuthors);
             var narrativeDecisions = (c.years || [c.year]).map(function(y) { return authorsArr.length ? resolveAuthorYear(authorsArr[0], authorsArr, y, /et\s+al/i.test(c.authors)) : { status: 'nomatch' }; });
             var res2 = narrativeDecisions.find(function(r) { return r.status !== 'ok'; }) || narrativeDecisions[0];
-            if (res2.status === 'ok') {
+            var titleRef = res2.status === 'nomatch' && narrativeDecisions.length === 1 && CE.matchTitleMentionReference ? CE.matchTitleMentionReference(cleanAuthors, c.year, v.references) : null;
+            if (titleRef) {
+              // Frasa judul/nama dokumen + tahun ("UNESCO Recommendation (2021)"): frasa
+              // dipertahankan; untuk gaya bernomor hanya tahunnya yang menjadi nomor.
+              register(titleRef);
+              linkTargets.push({ text: raw, ref: titleRef });
+              replacement = STYLES[targetStyleId].family === 'numeric'
+                ? raw.replace(/\s*\([^()]*\)\s*$/, '') + ' ' + renderForTarget([titleRef], sourceStyleId, targetStyleId, 'parenthetical', {}, numberOf, null)
+                : raw;
+              matched = true;
+            } else if (res2.status === 'ok') {
               var narrativeRefs = narrativeDecisions.map(function(r) { return r.ref; }); narrativeRefs.forEach(register);
               if (narrativeRefs.length === 1) linkTargets.push({ text: raw, ref: narrativeRefs[0] });
               else (c.years || []).forEach(function(y, i) { if (narrativeRefs[i]) linkTargets.push({ text: y, ref: narrativeRefs[i] }); });
@@ -994,12 +1039,13 @@
         ['date', 'apaDate'].forEach(function(field) { if (model[field] && model[field].indexOf(model.year) === 0) model[field] = assigned + model[field].slice(model.year.length); });
         model.year = assigned;
       }
-      return { line: line, runs: rendered ? rendered.runs : null, model: model, fullyFormatted: !!rendered,
+      return { line: line, runs: rendered ? rendered.runs : null, model: model, fullyFormatted: !!rendered, legal: !!ref.isLegal || !!(ref.bibliography && ref.bibliography.type === 'legal'),
         wasCited: matchedOrder.indexOf(ref) !== -1, numLabel: targetStyle.family === 'numeric' ? idx + 1 : null, original: ref.raw };
     });
 
     var referenceIssues = [];
     referenceLines.forEach(function(rl) {
+      if (rl.legal) referenceIssues.push({ raw: rl.original, note: 'Dokumen hukum: nama dan tahun dipertahankan apa adanya. Format peraturan bergantung yurisdiksi dan pedoman jurnal, jadi periksa manual.' });
       if (!rl.fullyFormatted) referenceIssues.push({ raw: rl.original, note: 'Jenis/struktur sumber belum dikenali sepenuhnya. Detail asli dipertahankan; format bibliografi perlu diperiksa manual.' });
       if (targetStyleId === 'apa7' && !rl.model.completeAuthors && !rl.model.ellipsis) referenceIssues.push({ raw: rl.original, note: 'Daftar penulis sumber terpotong. APA 7 memerlukan nama lengkap; unggah DOCX keluaran alat ini yang menyimpan metadata, atau lengkapi dari sumber asli.' });
       BE.issues(rl.model, targetStyleId).forEach(function(note) { referenceIssues.push({ raw: rl.original, note: note }); });

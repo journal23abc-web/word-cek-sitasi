@@ -143,7 +143,10 @@
   var ISE_EXC = ['advise', 'arise', 'chastise', 'circumcise', 'comprise', 'compromise', 'concise', 'demise', 'despise', 'devise', 'disguise', 'enterprise', 'excise',
     'exercise', 'expertise', 'franchise', 'improvise', 'incise', 'merchandise', 'precise', 'premise', 'promise', 'raise', 'revise', 'rise', 'supervise', 'surmise',
     'surprise', 'televise', 'treatise', 'wise', 'paradise', 'noise', 'poise', 'praise', 'cruise', 'bruise', 'anise', 'porpoise', 'tortoise', 'turquoise', 'mortise',
-    'apprise', 'reprise', 'valise', 'guise', 'vise', 'chemise', 'cerise', 'practise', 'licence', 'reise', 'expertise'];
+    'apprise', 'reprise', 'valise', 'guise', 'vise', 'chemise', 'cerise', 'practise', 'licence', 'reise', 'expertise', 'advertise', 'sunrise', 'uprise', 'moonrise'];
+  // Pengecualian pendek yang hanya berlaku utuh: akhiran "-anise"/"-arise"/"-rise" justru
+  // kata kerja UK (organise, summarise, categorise, authorise).
+  var ISE_EXACT_ONLY = ['anise', 'arise', 'rise', 'vise', 'wise'];
   var LL_RE = /^(counsel|model|label|travel|cancel|signal|level|fuel|total|channel|tunnel|dial|marvel|pedal|quarrel|rival|shovel|funnel|jewel|equal|initial|duel|yodel|unravel|tranquil|libel|panel|pencil|spiral|snorkel|swivel|bevel|grovel|kennel|tassel|towel|chisel|enamel|gravel|label|parcel|program)l(ing|ed|er|ers|or|ors|ist|ists|ity)$/;
   var TRE_RE = /^(cent|epicent|fib|theat|lit|spect|somb|calib|lust|meag|sab)re(s|d)?$/;
   var AE_RULES = [[/^paed/, 'ped'], [/^orthopaed/, 'orthoped'], [/^anaem/, 'anem'], [/^haem/, 'hem'], [/^leukaem/, 'leukem'], [/^anaesth/, 'anesth'],
@@ -158,11 +161,25 @@
     // -ise / -isation / -yse (kata kerja yang di AS ditulis -ize / -yze)
     if ((m = /^(\p{L}{3,}?)is(e|es|ed|ing|ation|ations|ational|er|ers|able)$/u.exec(w))) {
       var base = m[1] + 'ise';
-      if (!ISE_EXC.some(function (x) { return base === x || base.slice(-x.length) === x; }) && !/[aeiou]$/.test(m[1])) return m[1] + 'iz' + m[2];
+      if (!ISE_EXC.some(function (x) { return base === x || ISE_EXACT_ONLY.indexOf(x) < 0 && base.slice(-x.length) === x || x === 'wise' && /wise$/.test(base); }) && !/[aeiou]$/.test(m[1])) return m[1] + 'iz' + m[2];
     }
     if ((m = /^(ana|para|cata|dia|electro|hydro)lys(e|ed|ing|er|ers)$/.exec(w))) return m[1] + 'lyz' + m[2];
     for (var i = 0; i < AE_RULES.length; i++) if (AE_RULES[i][0].test(w)) return w.replace(AE_RULES[i][0], AE_RULES[i][1]);
     return w;
+  }
+
+  // Apakah w adalah bentuk AS dari suatu kata berejaan UK? (analyze, behavior, center, judgment…)
+  var US_REV = {}; Object.keys(US_MAP).forEach(function (k) { if (US_MAP[k] !== k) US_REV[US_MAP[k]] = k; });
+  function ukOfUs(w) {
+    if (US_REV[w]) return US_REV[w];
+    var c = [], m;
+    if ((m = /^(\p{L}{3,}?)iz(e|es|ed|ing|ation|ations|ational|er|ers|able)$/u.exec(w))) c.push(m[1] + 'is' + m[2]);
+    if ((m = /^(\p{L}+)or(s|ed|ing|ite|ites|able|ably|al|ally|less|ful|er|ers|ism|ist|ists|hood|hoods|y)?$/u.exec(w))) c.push(m[1] + 'our' + (m[2] || ''));
+    if ((m = /^(\p{L}+)er(s|ed)?$/u.exec(w))) c.push(m[1] + 're' + (m[2] === 'ed' ? 'd' : m[2] || ''));
+    if ((m = /^(\p{L}+l)(ing|ed|er|ers|or|ors|ist|ists|ity)$/u.exec(w))) c.push(m[1] + 'l' + m[2]);
+    if ((m = /^(ana|para|cata|dia|electro|hydro)lyz(e|ed|ing|er|ers)$/.exec(w))) c.push(m[1] + 'lys' + m[2]);
+    for (var i = 0; i < c.length; i++) if (c[i] !== w && usKey(c[i]) === w) return c[i];
+    return null;
   }
 
   // ---------- TUNGGAL / JAMAK (Inggris) ----------
@@ -393,7 +410,12 @@
     acronymFindings(acr, segs, body, fam, lang).forEach(function (x) { findings.push(x); });
 
     // ---- 4. sinonim dalam nama variabel ----
-    synonymFindings(fam, anchorKeys, segs, body, lang).forEach(function (x) { findings.push(x); });
+    // Dilewati pada naskah kualitatif/konseptual tanpa tanda pengukuran: di sana "public trust"
+    // dan "public confidence" sah dipakai bergantian dan bukan nama variabel.
+    var allText = segs.map(function (sg) { return sg.text; }).join('\n');
+    var quantStrong = (allText.match(/\b(?:regression|regresi|hypothes[ie]s|hipotesis|questionnaires?|kuesioner|Likert|ANOVA|SEM|PLS|Cronbach|correlations?|korelasi|t-test|chi-square|uji\s+t|validated|tervalidasi|diukur|measured\s+(?:with|using|by))\b/gi) || []).length;
+    var qualMarks = (allText.match(/\b(?:qualitative|kualitatif|thematic\s+analysis|analisis\s+tematik|document\s+analysis|analisis\s+dokumen|desk\s+review|doctrinal|normatif|library\s+research|studi\s+pustaka|conceptual\s+(?:paper|analysis|framework))\b/gi) || []).length;
+    if (!(qualMarks >= 2 && quantStrong === 0)) synonymFindings(fam, anchorKeys, segs, body, lang).forEach(function (x) { findings.push(x); });
 
     // ---- 4b. salah ketik di dalam nama istilah ----
     typoFindings(fam, anchorKeys, segs, body, lang).forEach(function (x) { findings.push(x); });
@@ -446,6 +468,9 @@
         var T = segs[oc.seg].toks, a = T[oc.ti - 1], b = T[oc.ti + oc.tn];
         var cap = function (t, j) { return t && j !== 'brk' && t.alpha && !STOP.has(t.l) && (t.cs === 'T' || t.cs === 'U' && !t.acr); };
         if (b && cap(b, b.joint) || a && oc.mid && cap(a, T[oc.ti].joint)) return null; // bagian dari nama yang lebih panjang
+        // "Recommendation on the Ethics of Artificial Intelligence": kata sambung di antara nama.
+        var a2 = T[oc.ti - 2], a3 = T[oc.ti - 3];
+        if (a && /^(?:of|on|for|and|the|to)$/.test(a.l) && T[oc.ti].joint !== 'brk' && a.joint !== 'brk' && (a2 && cap(a2, 'sp') || a2 && /^(?:the|of|on)$/.test(a2.l) && a3 && cap(a3, 'sp'))) return null;
       }
       return 'title';
     }
@@ -474,6 +499,17 @@
         if (lang !== 'id' && oOcc.tn === domOcc.tn && agreement(domOcc, oOcc)) { ignored.add(s); return; }
         kinds.add('number');
       });
+    }
+    // "cyber-threat detection" (pengubah berhubung, tunggal) vs "cyber threats" (kata benda
+    // jamak): tanda hubung mengikuti fungsi tata bahasa, bukan ketidakkonsistenan.
+    if (kinds.has('compound') && lang !== 'id') {
+      var hyOcc = f.occ.filter(function (oc) { return oc.toks.slice(1).some(function (t) { return t.joint === 'hy'; }); });
+      var spOcc = f.occ.filter(function (oc) { return oc.toks.slice(1).every(function (t) { return t.joint === 'sp'; }); });
+      var lastPl = function (oc) { return plural(oc.toks[oc.toks.length - 1]); };
+      if (hyOcc.length && spOcc.length && hyOcc.length + spOcc.length === f.occ.length &&
+          hyOcc.every(function (oc) { return !lastPl(oc); }) && spOcc.every(lastPl)) {
+        kinds.delete('compound'); kinds.delete('number');
+      }
     }
     // huruf kapital
     var ccount = { lower: 0, title: 0, mixed: 0 };
@@ -709,6 +745,53 @@
         location: items[0] || null
       });
     });
+
+    // Kata berejaan ragam minoritas yang TIDAK punya pasangan di naskah (organisations,
+    // judgement, programmes pada naskah berejaan AS). Hanya bila ragam dominan jelas.
+    var ukWords = new Map(), usWords = new Map(), paired = new Set();
+    groups.forEach(function (x) { x.fs.forEach(function (f) { paired.add(f.form); }); });
+    segs.forEach(function (sg, si) {
+      if (sg.zone === 'reference' || sg.zone === 'references') return;
+      sg.toks.forEach(function (t) {
+        if (!t.alpha || t.acr || t.l.length < 4) return;
+        if (t.cs !== 'L' && !t.start) return; // nama diri ("World Health Organisation") dibiarkan
+        var core = t.l.replace(/['’]s$/, '');
+        if (paired.has(core)) return;
+        var target = null, bag = null;
+        if (core !== t.us) { target = t.us; bag = ukWords; }
+        else { var uk = ukOfUs(core); if (uk) { target = uk; bag = usWords; } }
+        if (!bag) return;
+        var e = bag.get(core); if (!e) bag.set(core, e = { form: core, target: target, occ: [] });
+        e.occ.push({ seg: si, t: t });
+      });
+    });
+    function countOcc(m) { var n = 0; m.forEach(function (e) { n += e.occ.length; }); return n; }
+    var nUkAll = ukTotal + countOcc(ukWords), nUsAll = usTotal + countOcc(usWords);
+    var dominantUs = nUsAll >= 2 * nUkAll && nUsAll >= 5, dominantUk = nUkAll >= 2 * nUsAll && nUkAll >= 5;
+    var minority = dominantUs ? ukWords : dominantUk ? usWords : null;
+    if (minority && minority.size) {
+      var list = Array.from(minority.values()).sort(function (a, b) { return b.occ.length - a.occ.length; });
+      var fixItems = [];
+      list.forEach(function (e) {
+        e.occ.forEach(function (o) {
+          var sg = segs[o.seg], cur = sg.text.slice(o.t.s - sg.base, o.t.e - sg.base);
+          var next = e.target + (/['’]s$/.test(cur) ? cur.slice(-2) : '');
+          if (o.t.cs === 'U') next = next.toLocaleUpperCase('en'); else if (o.t.cs === 'T') next = cap(next);
+          if (next !== cur) fixItems.push({ index: sg.index, offset: o.t.s, length: o.t.e - o.t.s, text: cur, zone: sg.zone, next: next });
+        });
+      });
+      var other = dominantUs ? 'Inggris (UK)' : 'Amerika (US)', main = dominantUs ? 'Amerika (US)' : 'Inggris (UK)';
+      out.push({
+        id: 'spell:dialect', group: 'spelling', status: 'warn', total: fixItems.length,
+        title: 'Ejaan ' + (dominantUs ? 'UK' : 'US') + ' di naskah berejaan ' + (dominantUs ? 'US' : 'UK') + ': ' + list.slice(0, 6).map(function (e) { return e.form; }).join(', ') + (list.length > 6 ? ', …' : ''),
+        detail: 'Naskah ini sebagian besar memakai ejaan ' + main + ' (' + (dominantUs ? nUsAll : nUkAll) + '× lawan ' + (dominantUs ? nUkAll : nUsAll) + '×), tetapi kata berikut berejaan ' + other + ': ' +
+          list.map(function (e) { return e.form + ' → ' + e.target + ' (' + e.occ.length + '×)'; }).join(', ') + '. Kutipan langsung dan nama resmi tidak perlu diubah.',
+        recommended: null,
+        forms: list.map(function (e) { return { label: e.form, count: e.occ.length, dominant: false, note: dominantUs ? 'UK' : 'US', occ: e.occ.map(function (o) { var sg = segs[o.seg]; return { index: sg.index, offset: o.t.s, length: o.t.e - o.t.s, text: sg.text.slice(o.t.s - sg.base, o.t.e - sg.base), zone: sg.zone }; }) }; }),
+        fix: fixItems.length ? { label: 'Ubah ke ejaan ' + (dominantUs ? 'US' : 'UK'), items: fixItems } : null,
+        location: fixItems[0] || null
+      });
+    }
     return out;
   }
 
@@ -719,7 +802,7 @@
     segs.forEach(function (sg, si) {
       var text = sg.text, T = sg.toks;
       // (1) "Full Term (FT)"  (2) "FT (Full Term)"  (3) "Full Term (hereafter FT)"
-      var re = /\(\s*(?:(?:hereafter|hereinafter|henceforth|selanjutnya|disingkat|abbreviated\s+as|referred\s+to\s+as|selanjutnya\s+disebut)\s*(?:referred\s+to\s+as\s+|as\s+|disebut\s+)?[,:]?\s*)?["“]?([\p{Lu}][\p{L}\p{N}&-]{1,11})["”]?\s*(?:[;,][^)]{0,60})?\)/gu, m;
+      var re = /[([]\s*(?:(?:hereafter|hereinafter|henceforth|selanjutnya|disingkat|abbreviated\s+as|referred\s+to\s+as|selanjutnya\s+disebut)\s*(?:referred\s+to\s+as\s+|as\s+|disebut\s+)?[,:]?\s*)?["“]?([\p{Lu}][\p{L}\p{N}&-]{1,11})["”]?\s*(?:[;,][^)\]]{0,60})?[)\]]/gu, m;
       while ((m = re.exec(text))) {
         var abbr = m[1].replace(/[-]+$/, '');
         if (!isAcr(abbr) && !/^\p{Lu}[\p{Ll}]*\p{Lu}/u.test(abbr)) continue;
@@ -998,6 +1081,14 @@
     return out;
   }
 
+  // Dua kata turunan sah dari akar yang sama (communication/communicator, analyst/analysis,
+  // producer/production) bukan salah ketik walaupun ejaannya mirip.
+  var DERIV_SUFFIX = /(?:ations?|itions?|ions?|ators?|ors?|ers?|ists?|isms?|ities|ity|ives?|ically|ical|ics?|ments?|ances?|ences?|ants?|ents?|ables?|ibles?|ous|ally|al|ing|ed|ies|y|e|s)$/;
+  function derivedPair(a, b) {
+    var sa = a.replace(DERIV_SUFFIX, ''), sb = b.replace(DERIV_SUFFIX, '');
+    return sa.length >= 4 && sa === sb && a !== b;
+  }
+
   // ---------- SALAH KETIK DALAM ISTILAH ----------
   // "behavioural intention" (12×) vs "behavioural intension" (1×): satu kata berbeda 1–2 huruf,
   // dan kata yang berbeda itu tidak pernah dipakai di tempat lain dalam naskah.
@@ -1023,6 +1114,7 @@
         if (d < 1 || d > Math.max(1, Math.floor(a.length / 5))) return;
         if ((uni.get(b) || 0) > g.occ.length) return; // kata itu dipakai juga di tempat lain → bukan salah ketik
         if (SYN.has(a) && SYN.get(a).has(b)) return;
+        if (lang !== 'id' && derivedPair(a, b)) return; // communication/communicator, regulation/regulator
         done.add(g.key);
         var rep = dom.occ.filter(function (o) { return o.mid && (o.zone === 'body' || o.zone === 'abstract'); })[0] || dom.occ[0];
         var word = rep.toks[diff].l;

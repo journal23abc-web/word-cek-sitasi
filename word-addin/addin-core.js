@@ -423,6 +423,13 @@
           return;
         }
         var lost = lostTokens(current, replacementText);
+        // Penerbit yang sama dengan kelompok penulis (APA 7 §9.25) memang dihapus: nama itu
+        // tetap ada sebagai penulis, jadi tidak ada informasi yang hilang.
+        var dupOrg = current.match(/^([^().]+?)\.\s*\(\d{4}[a-z]?\)\..*\.\s+([^.]+?)\.?(?:\s+https?:\/\/\S+)?\s*$/);
+        if (lost.length && dupOrg && dupOrg[1].trim().toLowerCase() === dupOrg[2].trim().toLowerCase() && replacementText.toLowerCase().indexOf(dupOrg[1].trim().toLowerCase()) === 0) {
+          var orgTokens = dupOrg[1].toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+          lost = lost.filter(function (t) { return orgTokens.indexOf(t) < 0; });
+        }
         // Inisial yang hilang = penulis yang hilang (mis. penulis bernama keluarga satu huruf "T., R.").
         var dropped = initialCount(current) - initialCount(replacementText);
         if (dropped > 0) lost = lost.concat([dropped + ' inisial/penulis']);
@@ -452,7 +459,7 @@
       if (c.blockedReason && !c.reasons.length) return;
       // Catatan "pastikan jenis sumber" hanya keraguan klasifikasi, bukan kesalahan: tampil
       // tenang (hanya di filter Referensi) kecuali ada saran perbaikan nyata.
-      if (!c.replacement && c.reasons.every(function (x) { return /Pastikan jenis sumber|perlu diverifikasi/i.test(x.title + ' ' + x.description) && !/tidak disitasi/i.test(x.title); })) c.quiet = true;
+      if (!c.replacement && c.reasons.every(function (x) { return /Pastikan jenis sumber|perlu diverifikasi|Dokumen hukum/i.test(x.title + ' ' + x.description) && !/tidak disitasi/i.test(x.title); })) c.quiet = true;
       if (!c.reasons.length) {
         var notes = c.changeNotes || [];
         c.reasons.push({ title: notes[0] || 'Tanda baca / susunan unsur belum sesuai ' + SUPPORTED[styleId], description: (notes.length > 1 ? notes.join('; ') + '. ' : '') + 'Disusun ulang mengikuti templat ' + SUPPORTED[styleId] + ' dari unsur yang terbaca.' });
@@ -979,6 +986,14 @@
     add(String(name || '').replace(/\s*&\s*/g, ' and '));
     add(String(name || '').replace(/^the\s+/i, '').replace(/\s*&\s*/g, ' and '));
     add(String(name || '').split(/\s*:\s*/)[0]);
+    // "Social Media + Society" → "Social Media and Society"
+    add(String(name || '').replace(/^the\s+/i, '').replace(/\s*[&+]\s*/g, ' and '));
+    // Singkatan resmi yang lazim dipakai sebagai nama jurnal.
+    var ALIAS = { 'pnas': 'Proceedings of the National Academy of Sciences of the United States of America',
+      'proceedings of the national academy of sciences': 'Proceedings of the National Academy of Sciences of the United States of America',
+      'proceedings of the national academy of sciences of the usa': 'Proceedings of the National Academy of Sciences of the United States of America' };
+    var low = String(name || '').toLowerCase().replace(/[.\s]+$/, '').trim();
+    if (ALIAS[low]) add(ALIAS[low]);
     return out;
   }
   function findSource(db, name) {

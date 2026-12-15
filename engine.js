@@ -107,6 +107,66 @@ function isClearlyInstitutionalAuthor(str) {
   return ACRONYM_PATTERN.test(s) || !!extractAcronymPairing(s) || INSTITUTION_KEYWORDS.test(s);
 }
 
+// Peraturan/undang-undang/konstitusi menempati posisi penulis dengan NAMA dokumennya
+// ("Cybercrimes (Prohibition, Prevention, etc.) Act (2015)", "Constitution of ... (1999, as
+// amended)"). Koma di dalam nama itu bukan pemisah penulis.
+var LEGAL_LAST_RE = /\b(?:Act|Acts|Constitution|Decree|Ordinance|Statute|Bill|Charter|Treaty|Code|Regulations?)(?:\s*\([^()]*\))?(?:,?\s*(?:of\s+)?(?:19|20)\d{2}|\s+No\.?\s*\d+)?$/;
+var LEGAL_FIRST_RE = /^(?:The\s+)?(?:Constitution\s+of|Undang-Undang|Peraturan\s+(?:Pemerintah|Presiden|Menteri|Daerah|Mahkamah|Bank)|Perpres|Perppu|Qanun|Keputusan\s+(?:Presiden|Menteri)|Treaty\s+(?:of|on)|Decree\s+(?:of|on|No))\b/;
+function isLegalTitle(str) {
+  var s = (str || '').trim().replace(/\.$/, '');
+  if (!s || !/^[\p{Lu}\p{Lo}]/u.test(s)) return false;
+  if (/,\s*\p{Lu}\.(?:\s|,|$)/u.test(s)) return false; // inisial pribadi "Smith, J." → bukan nama dokumen
+  return LEGAL_LAST_RE.test(s) || LEGAL_FIRST_RE.test(s);
+}
+// Kunci pencarian nama dokumen hukum di teks: kurung berisi koma ("(Prohibition, Prevention,
+// etc.)") dibuang karena sering tidak ditulis ulang di naskah.
+function legalNameKey(str) {
+  return String(str || '').toLowerCase().replace(/\([^()]*,[^()]*\)/g, ' ').replace(/^the\s+/, '')
+    .replace(/[^\p{L}\p{N}()]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+// Kunci urut dokumen hukum: keterangan dalam kurung ("(Prohibition, …)", "(Amendment)") diabaikan
+// sehingga UU induk dan perubahannya berurutan menurut tahun.
+function legalSortName(str) {
+  return String(str || '').replace(/\([^()]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+}
+// Memecah daftar penulis sitasi; nama lembaga/dokumen yang memuat koma tetap utuh.
+function splitCitationAuthorNames(clean) {
+  var s = (clean || '').trim();
+  if (!s) return [];
+  if (isLegalTitle(s)) return [s];
+  var twoSurnames = /^[\p{Lu}\p{Lo}][\p{L}'’-]+(?:\s+[\p{Lu}\p{Lo}][\p{L}'’-]+)?\s+(?:and|dan)\s+[\p{Lu}\p{Lo}][\p{L}'’-]+(?:\s+[\p{Lu}\p{Lo}][\p{L}'’-]+)?$/u.test(s) && !isClearlyInstitutionalAuthor(s);
+  return splitInstitutionalAuthorList(s) || (!twoSurnames && (extractAcronymPairing(s) || isInstitutionalAuthor(s) && !/,\s*(?:&|and\b|dan\b)/i.test(s) && INSTITUTION_KEYWORDS.test(s)) ? [s] : splitOnSeparators(s));
+}
+
+// Sitasi naratif yang sebenarnya menyebut judul/nama dokumen ("UNESCO Recommendation (2021)",
+// "Ethics of Artificial Intelligence (2021)"). Cocok hanya jika TEPAT SATU referensi bertahun
+// sama yang (a) judulnya memuat frasa itu (min. 2 kata bermakna), atau (b) penulis lembaganya
+// mengawali frasa dan sisa frasa ada di judulnya.
+function titleWords(str) {
+  return (String(str || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+}
+function matchTitleMentionReference(phrase, year, references) {
+  if (!phrase || !year) return null;
+  var y = String(year).toLowerCase();
+  var words = titleWords(phrase);
+  if (!words.length) return null;
+  var meaningful = words.filter(function(w) { return !INSTITUTION_ACRONYM_STOPWORDS.has(w); });
+  var hits = (references || []).filter(function(r) {
+    if (!r || String(r.year || '').toLowerCase() !== y) return false;
+    var tw = ' ' + titleWords(r.title).join(' ') + ' ';
+    if (meaningful.length >= 2 && tw.indexOf(' ' + words.join(' ') + ' ') >= 0) return true;
+    if (!r.isInstitutional || !r.firstAuthor) return false;
+    var aw = titleWords(extractAcronymPairing(r.firstAuthor) ? extractAcronymPairing(r.firstAuthor).full : r.firstAuthor);
+    var acr = deriveInstitutionalAcronym(r.firstAuthor);
+    var rest = null;
+    if (aw.length && words.slice(0, aw.length).join(' ') === aw.join(' ')) rest = words.slice(aw.length);
+    else if (acr && words[0] === acr) rest = words.slice(1);
+    if (!rest || !rest.length) return false;
+    return rest.every(function(w) { return INSTITUTION_ACRONYM_STOPWORDS.has(w) || tw.indexOf(' ' + w + ' ') >= 0; });
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
 // An explicit comma list ending in ", &"/", and" denotes separate group authors.
 // Keep hierarchical comma-separated names and unpunctuated "X & Y" names intact:
 // those can denote one organization and cannot safely be split from text alone.
@@ -681,7 +741,7 @@ function parseSingleAuthorDate(text) {
 var MONTH_NAME_SOURCE = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember|Spring|Summer|Fall|Autumn|Winter)';
 // APA references may carry a month/day after the year. Consume the entire date so
 // "June 26" is not mistaken for author/title text, while citation keys keep just 2025.
-var REFERENCE_DATE_RE = new RegExp('\\((\\d{4}[a-z]?(?:[–-](?:\\d{4}|present))?|n\\.d\\.(?:-?[a-z])?|in press)(?:,\\s*' + MONTH_NAME_SOURCE + '\\.?(?:\\s+\\d{1,2}(?:[–-]\\d{1,2})?)?)?\\)', 'i');
+var REFERENCE_DATE_RE = new RegExp('\\((\\d{4}[a-z]?(?:[–-](?:\\d{4}|present))?|n\\.d\\.(?:-?[a-z])?|in press)(?:,\\s*' + MONTH_NAME_SOURCE + '\\.?(?:\\s+\\d{1,2}(?:[–-]\\d{1,2})?)?|,\\s*(?:as\\s+)?amended)?\\)', 'i');
 var MONTH_DAY_YEAR_RE = new RegExp('\\b' + MONTH_NAME_SOURCE + '\\s+\\d{1,2}(?:st|nd|rd|th)?\\s*,?\\s*(?:19|20)\\d{2}\\b', 'i');
 var DAY_MONTH_YEAR_RE = new RegExp('\\b\\d{1,2}(?:st|nd|rd|th)?\\s+' + MONTH_NAME_SOURCE + '\\s*,?\\s*(?:19|20)\\d{2}\\b', 'i');
 
@@ -1112,9 +1172,11 @@ function detectSourceType(raw) {
   var journalPattern = /\b\d{1,4}\s*\(\s*[\w-]+\s*\)\s*,\s*\d+[-–]\d+/;
   var journalVolArticlePattern = /,\s*\d{1,4}\s*,\s*(?:pp?\.\s*)?e?\d{2,}(?:[-–]\d+)?\b/;
   var journalVolumeArticleWord = /\bvolume\s+\d+\s*,\s*article\s+\d+/i;
+  //  - "..., 119(8), e2120481119" / "3(2), pgae034" / "6(1), Article 2056305120903408"
+  var journalVolIssueArticlePattern = /\b\d{1,4}\s*\(\s*[\w-]+\s*\)\s*,\s*(?:Article\s+)?[a-z]{0,6}\d{3,}\b/i;
   var journalVolAbbrevPattern = /\bvol\.?\s*\d+\s*,\s*(?:no\.?\s*\d+\s*,\s*)?pp?\.\s*\d+/i;
   var journalNameHint = /\b(journal|jurnal|review|quarterly|annals?|transactions|majalah\s+ilmiah)\b/i;
-  if (journalPattern.test(s) || journalVolArticlePattern.test(s) || journalVolumeArticleWord.test(s) || journalVolAbbrevPattern.test(s) || journalNameHint.test(s)) return 'journal-article';
+  if (journalPattern.test(s) || journalVolArticlePattern.test(s) || journalVolIssueArticlePattern.test(s) || journalVolumeArticleWord.test(s) || journalVolAbbrevPattern.test(s) || journalNameHint.test(s)) return 'journal-article';
 
   // Conference / proceedings.
   if (/\b(prosiding|proceedings|conference|seminar\s+nasional|konferensi|symposium)\b/i.test(s)) return 'conference';
@@ -1141,7 +1203,7 @@ function detectSourceType(raw) {
 }
 
 // Source types where a missing DOI is normal/expected, not a red flag.
-var DOI_NOT_EXPECTED_TYPES = { book: true, 'book-chapter': true, thesis: true, report: true, website: true };
+var DOI_NOT_EXPECTED_TYPES = { book: true, 'book-chapter': true, thesis: true, report: true, website: true, legal: true };
 
 function extractTitle(line, style, authorEndIdx) {
   var after = line.substring(authorEndIdx).trim();
@@ -1382,6 +1444,16 @@ function parseAuthorDateOrPageStyleLine(raw, style, styleId) {
   // metadata, not a second author. Leaving it in authorSeg2 makes the comma parser produce
   // ["Miller", "R. (Ed.)"] and creates false ambiguity plus bogus "and (Ed.)" suggestions.
   authorSeg2 = authorSeg2.replace(/\s*\((?:Eds?|Editors?)\.?\)\.?\s*$/i, '').trim();
+  if (isLegalTitle(authorSeg2)) {
+    // Dokumen hukum: nama dokumen = "penulis" untuk pencocokan, sekaligus judulnya.
+    var legalName = authorSeg2.replace(/\.$/, '').trim();
+    var bibLegal = extractBibliographicFields(raw, legalName);
+    return {
+      raw: raw, authors: [legalName], isInstitutional: true, isLegal: true, authorCount: 1, firstAuthor: legalName,
+      year: year2, title: legalName, journal: null, issn: null, eissn: null, volume: null, issue: null, pages: null, articleNumber: null,
+      publisher: bibLegal.publisher, doi: extractDOI(raw), styleId: styleId, sourceType: 'legal',
+    };
+  }
   var parsedAuthors2 = parseAuthorsForStyle(authorSeg2, styleId);
   var title2 = extractTitle(raw, style, titleStartIdx);
   var doi2 = extractDOI(raw);
@@ -2188,7 +2260,7 @@ MultiFormatValidator.prototype.validate = function() {
         });
       } else {
         var cleaned = (c.authors || '').replace(/\s*et\s+al\.?/i, '');
-        var authorTokens = extractAcronymPairing(cleaned) ? [cleaned] : splitOnSeparators(cleaned);
+        var authorTokens = splitCitationAuthorNames(cleaned);
         var firstTok = authorTokens[0] || cleaned;
         c.matched = mapSelf.isCitationMatched(
           firstTok,
@@ -2425,7 +2497,7 @@ MultiFormatValidator.prototype.validateAuthorDate = function() {
       // ONE institution introducing its own acronym, whose official name may itself contain
       // "and" (e.g. "Organisation for Economic Co-operation and Development [OECD]") — must not
       // be split into fake co-authors on that "and".
-      var authors = extractAcronymPairing(cleanAuthors) ? [cleanAuthors] : splitOnSeparators(cleanAuthors);
+      var authors = splitCitationAuthorNames(cleanAuthors);
       var hasEtAl = /et\s+al/i.test(c.authors);
       if (authors.length > 0) {
         var key2 = self.keyFromCitationToken(authors[0]) + '_' + c.year;
@@ -2541,6 +2613,16 @@ MultiFormatValidator.prototype.validateAuthorDate = function() {
     var resolvedRefs = decision.candidates;
     var isPartOfGroup = !!d.isMultiPart;
     var groupNote = isPartOfGroup ? ' (bagian dari kelompok sitasi "' + d.groupRaw + '")' : '';
+    if (decision.status === 'nomatch' && d.isNarrative) {
+      var titleRef = matchTitleMentionReference(d.allAuthorNames.join(', '), d.part.year, self.references);
+      if (titleRef) {
+        // "UNESCO Recommendation (2021)", "Ethics of Artificial Intelligence (2021)": kalimat
+        // menyebut NAMA DOKUMEN + tahun, bukan penulis. Dianggap merujuk referensi itu.
+        d.titleMention = true;
+        rememberResolvedReference(titleRef, d);
+        return;
+      }
+    }
     if (decision.status === 'nomatch') {
       self.errors.push({ title: 'Sitasi tidak ada di daftar referensi', description: 'Sitasi "' + d.raw + '"' + groupNote + ' tidak memiliki entri cocok di daftar referensi.', code: d.raw, severity: 'error', matchReason: decision.reason, matchConfidence: decision.confidence });
     } else if (decision.status === 'review') {
@@ -2560,6 +2642,23 @@ MultiFormatValidator.prototype.validateAuthorDate = function() {
     }
   });
 
+  // Undang-undang lazim disebut dengan nama resminya di kalimat ("… Act 2015 criminalizes …",
+  // "Nigeria Data Protection Act 2023"), bukan dalam bentuk (Penulis, Tahun).
+  var legalText = ' ' + legalNameKey(self.articleText) + ' ';
+  function legalCited(r) {
+    if (!r.isLegal || !r.year) return false;
+    var name = legalNameKey(r.firstAuthor);
+    if (!name || name.split(' ').length < 2) return false;
+    var y = String(r.year).slice(0, 4), at = legalText.indexOf(name);
+    while (at >= 0) {
+      if (legalText.slice(at + name.length, at + name.length + 24).indexOf(y) >= 0) return true;
+      at = legalText.indexOf(name, at + 1);
+    }
+    return false;
+  }
+  this.references.forEach(function(r) {
+    if (legalCited(r)) { citedKeys.add(self.keyFromRefAuthor(r) + '_' + (r.year || '')); matchedRefs.add(r); self.citationCounts.set(r, (self.citationCounts.get(r) || 0) + 1); }
+  });
   this.references.forEach(function(r) {
     var key = self.keyFromRefAuthor(r) + '_' + (r.year || '');
     var refs = refMap.get(key) || [];
@@ -2773,6 +2872,7 @@ MultiFormatValidator.prototype.validateReferenceOrdering = function() {
   if (this.style.refOrder !== 'alphabetical' || this.references.length < 2) return;
   var self = this;
   function authorKeys(r) {
+    if (r.isLegal) return [{ sur: legalSortName(r.firstAuthor), ini: '' }];
     if (r.isInstitutional) {
       var pr = extractAcronymPairing(r.firstAuthor);
       return [{ sur: (pr ? pr.full : r.firstAuthor) || '', ini: '' }];
@@ -2784,7 +2884,8 @@ MultiFormatValidator.prototype.validateReferenceOrdering = function() {
       return { sur: sur, ini: ini };
     });
   }
-  function norm(s) { return String(s || '').toLowerCase().replace(/^(the|a|an)\s+/i, ''); }
+  // Tanda baca di awal ("(Prohibition", "‘Title") tidak ikut menentukan urutan.
+  function norm(s) { return String(s || '').toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(the|a|an)\s+/i, ''); }
   function yearRank(y) {
     y = String(y || '').toLowerCase();
     if (/^n\.d\./.test(y)) return '0' + y;
@@ -2995,6 +3096,7 @@ MultiFormatValidator.prototype.detectDuplicateReferences = function() {
         var bTitleYears = b.title.match(/\b(?:19|20)\d{2}\b/g) || [];
         if (a.year && b.year && a.year !== b.year && aTitleYears.length && bTitleYears.length &&
             aTitleYears.join(',') !== bTitleYears.join(',')) continue;
+        if ((a.isLegal || b.isLegal) && a.year !== b.year) continue; // UU induk vs perubahannya
         var sim = bigramSimilarity(a.title, b.title);
         if (sim >= 0.88) {
           // A near-identical TITLE alone isn't sufficient — many templated source types (bank
@@ -4009,6 +4111,10 @@ var CitationEngine = {
   detectMalformedCitations: detectMalformedCitations,
   extractAuthorPageCitations: extractAuthorPageCitations,
   splitOnSeparators: splitOnSeparators,
+  splitCitationAuthorNames: splitCitationAuthorNames,
+  matchTitleMentionReference: matchTitleMentionReference,
+  isLegalTitle: isLegalTitle,
+  legalSortName: legalSortName,
   esc: esc,
   stripNameParticles: stripNameParticles,
   normalizeTitle: normalizeTitle,

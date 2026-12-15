@@ -1178,9 +1178,16 @@
           // `position`/`raw` yang dikembalikan tetap dari match ASLI termasuk kata sambungnya.
           // Kalau dipakai apa adanya, "However," ikut kebungkus hyperlink. Cari ulang posisi
           // awal SESUNGGUHNYA dari `authors` yang sudah bersih itu di dalam teks.
-          var narrativeAuthorTokens = c.authors.split(/\s*(?:&|,|\band\b|\bdan\b|\bet\s+al\.?)\s*/i).filter(Boolean);
+          var cleanNarr = c.authors.replace(/\s*,?\s*et\s+al\.?/i, '').trim();
+          var narrativeAuthorTokens = CE.splitCitationAuthorNames ? CE.splitCitationAuthorNames(cleanNarr) : c.authors.split(/\s*(?:&|,|\band\b|\bdan\b|\bet\s+al\.?)\s*/i).filter(Boolean);
           var firstTok = narrativeAuthorTokens[0];
           var bm2 = resolveBookmarkForPart(firstTok, narrativeAuthorTokens, c.year, refIndex, acronymMap, refTargets, styleId, safeMode, /et\s+al/i.test(c.authors));
+          if (!bm2.bookmarkName && bm2.status === 'nomatch' && CE.matchTitleMentionReference && refTargets) {
+            // "UNESCO Recommendation (2021)": frasa nama dokumen + tahun.
+            var titleRef = CE.matchTitleMentionReference(cleanNarr, c.year, refTargets.map(function(t) { return t.ref; }));
+            var titleTarget = titleRef && refTargets.find(function(t) { return t.ref === titleRef; });
+            if (titleTarget) bm2 = { bookmarkName: titleTarget.bookmarkName, status: 'matched', reason: 'title-mention', confidence: 0.9 };
+          }
           var authorIdx = articleText.indexOf(c.authors, c.position);
           var realStart = authorIdx >= 0 && authorIdx <= c.position + c.raw.length ? authorIdx : c.position;
           // Grouped multi-year citation for the SAME author, e.g. "BSP (2020, 2024, 2025,

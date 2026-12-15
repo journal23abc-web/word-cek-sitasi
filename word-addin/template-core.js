@@ -509,6 +509,8 @@
       if (rtDone) return;
       var t = ln.ct, m = /[│|]\s*(.+?)\s*$/.exec(t);
       if (!m || HTC_RE.test(t) || /\d+\s*$/.test(m[1]) && clean(m[1]).split(' ').length < 2 || /journal|jurnal|issn/i.test(m[1])) return;
+      // Nama jurnal di header/footer bukan running title.
+      if (cite && cite.journal && sameJournal(clean(m[1]).replace(/[.,\s]+$/, ''), cleanJournal(cite.journal))) return;
       var rt = m[1].replace(/\s*(…|\.{2,})\.?\s*$/, ''), ell = /(…|\.{2,})\.?\s*$/.test(m[1]);
       var short = words(rt), full = words(title.text);
       if (short.length < 2) return;
@@ -858,11 +860,16 @@
         if (a === b) { res.status = 'ok'; res.title = 'Judul sesuai dengan judul naskah'; res.detail = ''; }
         else if (a.toLowerCase() === b.toLowerCase()) {
           var tcC = titleCaseRatio(cite.title), tcM = titleCaseRatio(title.text);
-          res.status = 'warn'; res.title = 'Judul sama, tetapi kapitalisasinya berbeda';
-          res.detail = (tcC > 0.6 && tcM < 0.4 ? 'How to cite memakai Title Case, sedangkan judul naskah sentence case. APA 7 menulis judul artikel dengan sentence case — samakan dengan judul naskah.'
-            : tcM > 0.6 && tcC < 0.4 ? 'Judul naskah memakai Title Case, How to cite sentence case. Periksa gaya yang diminta jurnal.' : 'Huruf kapital pada beberapa kata berbeda.');
-          res.diff = diffCase(cite.title, title.text);
-          if (title.text.length <= 250 && cite.title.length <= 250) res.fix = { story: htc.story, index: htc.index, find: cite.title, replace: cleanTitleForCite(title.text), label: 'Samakan dengan judul naskah' };
+          if (tcM > 0.6 && tcC < 0.4) {
+            // Judul artikel di dalam referensi (How to cite) ditulis sentence case menurut APA,
+            // walaupun judul naskahnya Title Case. Ini benar, bukan ketidaksesuaian.
+            res.status = 'ok'; res.title = 'Judul sesuai (How to cite memakai sentence case gaya referensi)'; res.detail = '';
+          } else {
+            res.status = 'warn'; res.title = 'Judul sama, tetapi kapitalisasinya berbeda';
+            res.detail = tcC > 0.6 && tcM < 0.4 ? 'How to cite memakai Title Case, sedangkan judul naskah sentence case. APA 7 menulis judul artikel dengan sentence case — samakan dengan judul naskah.' : 'Huruf kapital pada beberapa kata berbeda.';
+            res.diff = diffCase(cite.title, title.text);
+            if (title.text.length <= 250 && cite.title.length <= 250) res.fix = { story: htc.story, index: htc.index, find: cite.title, replace: cleanTitleForCite(title.text), label: 'Samakan dengan judul naskah' };
+          }
         } else {
           res.status = sim >= 50 ? 'bad' : 'bad';
           res.title = sim >= 50 ? 'Judul berbeda dari judul naskah (' + sim + '% kata sama)' : 'Judul di How to cite tidak cocok dengan judul naskah';
