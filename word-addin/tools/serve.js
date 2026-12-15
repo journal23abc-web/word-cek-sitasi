@@ -22,9 +22,12 @@ try {
 }
 
 https.createServer({ key: key, cert: cert }, function (req, res) {
-  var url = decodeURIComponent(req.url.split('?')[0]);
+  var url;
+  // Alamat rusak (mis. "%E0%A4%A") jangan sampai mematikan server.
+  try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
   var file = path.normalize(path.join(root, url));
-  if (file.indexOf(root) !== 0) { res.writeHead(403); return res.end(); }
+  // Harus benar-benar DI DALAM folder repo: "/repo-lain" juga diawali "/repo", jadi bandingkan dengan pemisah folder.
+  if (file !== root && file.indexOf(root + path.sep) !== 0) { res.writeHead(403); return res.end(); }
   if (url.endsWith('/')) file = path.join(file, 'index.html');
   fs.readFile(file, function (err, data) {
     if (err) { res.writeHead(404); return res.end('Not found'); }

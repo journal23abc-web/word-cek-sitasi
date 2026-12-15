@@ -624,6 +624,108 @@ test('angka bilangan "two (2)" & statistik "t(19)" bukan sitasi numerik → tida
   assert.ok(!v.suggestions.some(function (s) { return /Gaya sitasi tidak konsisten/.test(s.title); }), v.suggestions.map(function (s) { return s.title; }).join(' | '));
 });
 
+console.log('\n=== fetchJson: batas waktu & ulang saat dibatasi ===');
+function resp(status, body, headers) {
+  return { ok: status >= 200 && status < 300, status: status, headers: { get: function (k) { return (headers || {})[k] || null; } }, json: function () { return Promise.resolve(body); } };
+}
+test('CrossRef tidak menjawab → ditolak dengan pesan batas waktu, permintaan dibatalkan', function () {
+  var aborted = false;
+  var hang = function (url, init) {
+    if (init && init.signal) init.signal.addEventListener('abort', function () { aborted = true; });
+    return new Promise(function () { /* tidak pernah selesai */ });
+  };
+  return AC.fetchJson('https://api.crossref.org/works/x', hang, { timeoutMs: 30 }).then(function () { throw new Error('seharusnya ditolak'); }, function (e) {
+    assert.ok(/tidak menjawab/.test(e.message), e.message); assert.ok(aborted, 'AbortController dipanggil');
+  });
+});
+test('429 dengan Retry-After → menunggu lalu diulang sekali dan berhasil', function () {
+  var calls = 0, waited = [];
+  var f = function () { calls++; return Promise.resolve(calls === 1 ? resp(429, {}, { 'Retry-After': '3' }) : resp(200, { status: 'ok', message: { DOI: '10.1/x' } })); };
+  return AC.fetchJson('u', f, { wait: function (ms) { waited.push(ms); return Promise.resolve(); } }).then(function (j) {
+    assert.strictEqual(calls, 2); assert.deepStrictEqual(waited, [3000]); assert.strictEqual(j.message.DOI, '10.1/x');
+  });
+});
+test('429 terus-menerus → berhenti setelah satu ulangan dengan pesan jelas', function () {
+  var calls = 0;
+  var f = function () { calls++; return Promise.resolve(resp(429, {}, { 'Retry-After': '999' })); };
+  var waited = [];
+  return AC.fetchJson('u', f, { wait: function (ms) { waited.push(ms); return Promise.resolve(); } }).then(function () { throw new Error('seharusnya ditolak'); }, function (e) {
+    assert.strictEqual(calls, 2); assert.deepStrictEqual(waited, [10000], 'jeda dibatasi 10 detik'); assert.ok(/429/.test(e.message));
+  });
+});
+test('404 tetap { notFound: true }, 500 tetap error tanpa ulangan', function () {
+  var calls = 0;
+  return AC.fetchJson('u', function () { return Promise.resolve(resp(404, {})); }).then(function (j) {
+    assert.deepStrictEqual(j, { notFound: true });
+    return AC.fetchJson('u', function () { calls++; return Promise.resolve(resp(500, {})); });
+  }).then(function () { throw new Error('seharusnya ditolak'); }, function (e) { assert.strictEqual(calls, 1); assert.ok(/HTTP 500/.test(e.message)); });
+});
+
+
+console.log('\n=== Konversi IEEE ↔ APA 7: kasus nyata ===');
+function conv1(src, tgt, cite, ref) {
+  var st = AC.structure(paras(['Pendahuluan', cite, src === 'ieee' ? 'REFERENCES' : 'References', ref]));
+  return AC.planConversion(st, src, tgt);
+}
+test('IEEE → APA 7: sumber web tanpa tanggal terbit memakai n.d. dan tanggal akses, bukan tahun akses', function () {
+  var p = conv1('ieee', 'apa7', 'Data terbaru [1].', '[1] World Health Organization, “Digital health,” Accessed: Mar. 5, 2023. [Online]. Available: https://www.who.int/health-topics/digital-health');
+  assert.strictEqual(p.edits[0].replacement, '(World Health Organization, n.d.)');
+  var line = p.references.lines[0].text;
+  assert.ok(/^World Health Organization\. \(n\.d\.\)\. Digital health\./.test(line), line);
+  assert.ok(/Retrieved March 5, 2023, from https:\/\/www\.who\.int\/health-topics\/digital-health/.test(line), line);
+});
+test('IEEE → APA 7: sumber web dengan tahun terbit memakai tahun itu', function () {
+  var p = conv1('ieee', 'apa7', 'Laporan [1].', '[1] UNESCO, “Education: From disruption to recovery,” 2022. [Online]. Available: https://www.unesco.org/en/covid-19/education-response');
+  assert.strictEqual(p.edits[0].replacement, '(UNESCO, 2022)');
+  assert.ok(/^UNESCO\. \(2022\)\. Education: From disruption to recovery\..*https:\/\/www\.unesco\.org/.test(p.references.lines[0].text), p.references.lines[0].text);
+});
+test('IEEE → APA 7: nama jurnal singkatan (MIS Q., AI & Soc.) ditandai untuk diperiksa', function () {
+  ['[1] F. D. Davis, “Perceived usefulness,” MIS Q., vol. 13, no. 3, pp. 319–340, 1989.',
+   '[1] M. Garcia and R. Lopez, “Ethics in artificial intelligence,” AI & Soc., vol. 37, no. 2, pp. 400–415, 2022.',
+   '[1] V. Venkatesh and H. Bala, “Technology acceptance model 3,” Decis. Sci., vol. 39, no. 2, pp. 273–315, 2008.'].forEach(function (ref) {
+    var l = conv1('ieee', 'apa7', 'Teks [1].', ref).references.lines[0];
+    assert.strictEqual(l.status, 'review', l.text);
+    assert.ok(l.notes.some(function (n) { return /singkatan/i.test(n); }), JSON.stringify(l.notes));
+  });
+});
+test('IEEE → APA 7: buku dengan inisial penulis kedua tidak dianggap nama jurnal singkatan', function () {
+  var l = conv1('ieee', 'apa7', 'Teks [1].', '[1] J. F. Hair, G. T. M. Hult, and M. Sarstedt, A Primer on Partial Least Squares Structural Equation Modeling (PLS-SEM), 3rd ed. Thousand Oaks, CA, USA: SAGE, 2022.').references.lines[0];
+  assert.ok(!l.notes.some(function (n) { return /singkatan/i.test(n); }), JSON.stringify(l.notes));
+});
+test('IEEE → APA 7: lokator gambar "[1, Fig. 2]" tidak menjadi "p. Figure 2"', function () {
+  var p = conv1('ieee', 'apa7', 'Lihat [1, Fig. 2] dan [1, p. 5].', '[1] D. Sari, “Judul artikel,” J. Pendidik. Indones., vol. 9, no. 1, pp. 1–12, 2021.');
+  var r = p.edits.map(function (e) { return e.replacement; });
+  assert.ok(r.indexOf('(Sari, 2021, Figure 2)') >= 0, JSON.stringify(r));
+  assert.ok(r.indexOf('(Sari, 2021, p. 5)') >= 0, JSON.stringify(r));
+});
+test('APA 7 → IEEE: sitasi berkata pengantar (see, e.g., lihat) ikut dikonversi', function () {
+  var ref = 'Davis, F. D. (1989). Perceived usefulness. MIS Quarterly, 13(3), 319–340.';
+  var r = function (cite) { var p = conv1('apa7', 'ieee', 'Teks ' + cite + '.', ref); return p.edits.length ? p.edits[0].replacement : null; };
+  assert.strictEqual(r('(see Davis, 1989, p. 320)'), 'see [1, p. 320]');
+  assert.strictEqual(r('(e.g., Davis, 1989)'), 'e.g., [1]');
+  assert.strictEqual(r('(lihat Davis, 1989)'), 'lihat [1]');
+});
+test('APA 7 → IEEE: kelompok "see also" mempertahankan kata pengantar tiap bagian', function () {
+  var st = AC.structure(paras(['Pendahuluan', 'Teks (Davis, 1989; see also Venkatesh & Bala, 2008).', 'References',
+    'Davis, F. D. (1989). Perceived usefulness. MIS Quarterly, 13(3), 319–340.',
+    'Venkatesh, V., & Bala, H. (2008). Technology acceptance model 3. Decision Sciences, 39(2), 273–315.']));
+  var p = AC.planConversion(st, 'apa7', 'ieee');
+  assert.strictEqual(p.edits[0].replacement, '[1], see also [2]');
+});
+test('APA 7 → IEEE: prosiding tanpa editor dengan singkatan "Proc." tidak terpecah', function () {
+  var p = conv1('apa7', 'ieee', 'Teks (Nguyen, 2019).', 'Nguyen, T. (2019). Mobile learning in developing countries. In Proc. Int. Conf. Educ. Technol. (pp. 55–60).');
+  var line = p.references.lines[0].text;
+  assert.strictEqual(line, '[1] T. Nguyen, "Mobile learning in developing countries," in Proc. Int. Conf. Educ. Technol., 2019, pp. 55–60.');
+});
+test('APA 7 → IEEE: bab buku tanpa editor, judul buku Indonesia memakai kata tugas huruf kecil', function () {
+  var p = conv1('apa7', 'ieee', 'Teks (Sari, 2020).', 'Sari, D. (2020). Literasi digital. In Pendidikan di era digital (pp. 10–25). Gramedia.');
+  assert.ok(/in Pendidikan di Era Digital, Gramedia, 2020, pp\. 10–25\.$/.test(p.references.lines[0].text), p.references.lines[0].text);
+});
+test('APA 7 → IEEE: nama jurnal yang sudah singkatan tidak disingkat ulang ("AI & Soc.")', function () {
+  var p = conv1('apa7', 'ieee', 'Teks (Garcia et al., 2022).', 'Garcia, M., Lopez, R., & Chen, L. (2022). Ethics in artificial intelligence. AI & Soc., 37(2), 400–415.');
+  assert.ok(/," AI & Soc\., vol\. 37, no\. 2, pp\. 400–415, 2022\.$/.test(p.references.lines[0].text), p.references.lines[0].text);
+});
+
 Promise.all(pending).then(function () {
   console.log('\n' + passed + ' passed, ' + failed + ' failed.');
   process.exit(failed ? 1 : 0);

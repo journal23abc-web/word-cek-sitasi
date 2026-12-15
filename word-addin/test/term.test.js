@@ -25,7 +25,9 @@ function find(r, pred) { return r.findings.filter(pred); }
 function byId(r, re) { return r.findings.filter(function (f) { return re.test(f.id); }); }
 function sample(name) {
   var f = path.join(FIX, name);
-  if (!fs.existsSync(f)) return null;
+  // Fixture naskah asli tidak ikut di repo (lihat .gitignore): kembalikan Promise berisi null
+  // supaya tes melewatinya, bukan gagal karena `null.then`.
+  if (!fs.existsSync(f)) return Promise.resolve(null);
   return JSZip.loadAsync(fs.readFileSync(f)).then(DR.partsFromZip).then(DR.read);
 }
 

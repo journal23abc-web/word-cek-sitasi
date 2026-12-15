@@ -774,14 +774,50 @@
     return { text: apaLine, runs: [{ text: apaLine, italic: false }], apaLine: apaLine };
   }
 
-  function fetchJson(url, fetchImpl) {
+  // Permintaan ke CrossRef: dibatasi waktu (jaringan macet tidak membuat panel menunggu tanpa akhir)
+  // dan diulang sekali saat CrossRef membatasi laju (429) atau sedang sibuk (503).
+  var FETCH_TIMEOUT_MS = 20000;
+  var RETRY_MAX_WAIT_MS = 10000;
+  var RETRY_MARK = {}; // penanda internal, tidak mungkin sama dengan isi JSON dari CrossRef
+  function delay(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  function retryAfterMs(r) {
+    var v = r && r.headers && typeof r.headers.get === 'function' ? r.headers.get('Retry-After') : null;
+    var s = parseFloat(v);
+    return isFinite(s) && s >= 0 ? Math.min(s * 1000, RETRY_MAX_WAIT_MS) : 2000;
+  }
+  function fetchJson(url, fetchImpl, opts) {
     var f = fetchImpl || (typeof fetch !== 'undefined' ? fetch : null);
     if (!f) return Promise.reject(new Error('fetch tidak tersedia'));
-    return f(url, { headers: { Accept: 'application/json' } }).then(function (r) {
-      if (r.status === 404) return { notFound: true };
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    });
+    var o = opts || {};
+    var timeoutMs = o.timeoutMs != null ? o.timeoutMs : FETCH_TIMEOUT_MS;
+    var wait = o.wait || delay;
+    function once() {
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var init = { headers: { Accept: 'application/json' } };
+      if (ctrl) init.signal = ctrl.signal;
+      var timer;
+      var timeout = new Promise(function (_, reject) {
+        timer = setTimeout(function () {
+          if (ctrl) { try { ctrl.abort(); } catch (e) { /* abaikan */ } }
+          reject(new Error('CrossRef tidak menjawab dalam ' + Math.round(timeoutMs / 1000) + ' detik'));
+        }, timeoutMs);
+      });
+      var work = Promise.resolve().then(function () { return f(url, init); }).then(function (r) {
+        if (r.status === 404) return { notFound: true };
+        if (r.status === 429 || r.status === 503) return { mark: RETRY_MARK, waitMs: retryAfterMs(r), status: r.status };
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      });
+      return Promise.race([work, timeout]).then(function (x) { clearTimeout(timer); return x; }, function (e) { clearTimeout(timer); throw e; });
+    }
+    function attempt(left) {
+      return once().then(function (x) {
+        if (!x || x.mark !== RETRY_MARK) return x;
+        if (left <= 0) throw new Error(x.status === 429 ? 'CrossRef membatasi jumlah permintaan (HTTP 429), coba lagi sebentar lagi' : 'HTTP ' + x.status);
+        return wait(x.waitMs).then(function () { return attempt(left - 1); });
+      });
+    }
+    return attempt(o.retries != null ? o.retries : 1);
   }
 
   function firstSurname(ref, styleId) {
@@ -1102,7 +1138,7 @@
     SUPPORTED: SUPPORTED, STYLE_NOTES: STYLE_NOTES, isAuthorDate: isAuthorDate, isHarvard: isHarvard, engineStyle: engineStyle, doiAppendText: doiAppendText, structure: structure, detectStyle: detectStyle, validate: validate,
     planLinks: planLinks, planConversion: planConversion, verifyReference: verifyReference,
     searchCandidates: searchCandidates, formatCrossrefReference: formatCrossrefReference,
-    checkMetadata: checkMetadata, searchDoiCandidates: searchDoiCandidates, doiEdit: doiEdit, scopusStatuses: scopusStatuses, yearRange: yearRange,
+    checkMetadata: checkMetadata, fetchJson: fetchJson, searchDoiCandidates: searchDoiCandidates, doiEdit: doiEdit, scopusStatuses: scopusStatuses, yearRange: yearRange,
     crossrefToApaLine: crossrefToApaLine, unreadableReferences: unreadableReferences, titlesAgree: titlesAgree, tidyCaps: tidyCaps, insertionPoint: insertionPoint, buildEnrichmentMetadata: buildEnrichmentMetadata,
     wordDiff: wordDiff, describeChange: describeChange, occurrenceIndex: occurrenceIndex, locateArticleOffset: locateArticleOffset,
     relabelRuns: relabelRuns, lostTokens: lostTokens, refIndexOfRaw: refIndexOfRaw, norm: norm, bookmarkName: bookmarkName

@@ -102,6 +102,29 @@
     'Proc. 19th Workshop Innovative Use NLP for Building Educational Applications (BEA 2024)': 'Proceedings of the 19th Workshop on Innovative Use of NLP for Building Educational Applications (BEA 2024)',
     'Proc. 17th Int. Conf. Educational Data Mining (EDM 2024)': 'Proceedings of the 17th International Conference on Educational Data Mining'
   };
+  // Nama jurnal/prosiding berupa singkatan? Selain kata yang dikenal (J., Trans., ...), token
+  // singkat berhuruf awal kapital yang diakhiri titik ("Decis.", "Soc.", "MIS Q.") juga dihitung,
+  // supaya "MIS Q." atau "AI & Soc." tidak lolos ke APA/Harvard tanpa catatan. Hanya memberi
+  // tanda untuk diperiksa, tidak pernah menebak nama lengkapnya.
+  var ABBREVIATION_VALUES = {};
+  Object.keys(ABBREVIATIONS).forEach(function(k) { ABBREVIATION_VALUES[ABBREVIATIONS[k]] = true; });
+  // Hanya jenis yang memang punya nama wadah (jurnal, prosiding, buku induk); pada buku
+  // utuh, sisa "journal" dari parser bukan nama jurnal.
+  var CONTAINER_TYPES = /^(?:journal-article|magazine-article|newspaper-article|conference|book-chapter|dictionary-entry)$/;
+  function looksAbbreviated(name) {
+    var s = String(name || '').trim();
+    if (!s) return false;
+    if (/\b(?:J\.|Trans\.|Int\.|Comput\.|Proc\.|Conf\.|Annu\.|Assoc\.)/.test(s)) return true;
+    return s.split(/\s+/).some(function(w, i, all) {
+      var tok = w.replace(/^[(\[]+|[),;:\]]+$/g, '');
+      if (ABBREVIATION_VALUES[tok]) return true;
+      if (!/^\p{Lu}\p{Ll}{0,5}\.$/u.test(tok)) return false;
+      var word = tok.slice(0, -1);
+      // Titik di kata terakhir bisa sekadar titik kalimat pada kata utuh ("Nature.").
+      if (i === all.length - 1 && word.length > 3) return false;
+      return !ABBREVIATIONS[word];
+    });
+  }
   function normalizePeriodical(m) {
     var full = PERIODICAL_ALIASES[m.journal];
     if (!full) full = Object.keys(JOURNALS).find(function(title) { return JOURNALS[title] === m.journal; });
@@ -118,7 +141,7 @@
   function titleCase(value) {
     return value.split(/(\s+|[-–])/).map(function(word, index, all) {
       if (!/[\p{L}]/u.test(word) || /[A-Z].*[A-Z]/.test(word)) return word;
-      var minor = /^(?:a|an|the|and|but|or|nor|as|at|by|for|from|in|of|on|per|to|up|via|with)$/i.test(word);
+      var minor = /^(?:a|an|the|and|but|or|nor|as|at|by|for|from|in|of|on|per|to|up|via|with|di|ke|dari|dan|atau|yang|untuk|pada|dalam|dengan|oleh|bagi|terhadap|sebagai|tentang)$/i.test(word);
       var afterColon = index > 1 && /:$/.test(all[index - 2]);
       return minor && index > 0 && index < all.length - 1 && !afterColon ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1);
     }).join('');
@@ -126,6 +149,9 @@
   function abbreviate(title) {
     if (!title || !/\s/.test(title) || /\b(?:J\.|Trans\.|Proc\.|Int\.)/.test(title)) return title;
     if (JOURNALS[title]) return JOURNALS[title];
+    // Nama yang sudah berupa singkatan ("AI & Soc.", "MIS Q.") tidak disingkat ulang;
+    // menyaring "&" di sini akan mengubah "AI & Soc." menjadi "AI Soc.".
+    if (looksAbbreviated(title)) return title;
     return title.split(/\s+/).filter(function(w) { return !/^(?:of|the|and|in|on|for|&)$/.test(w.toLowerCase()); })
       .map(function(w) { var p = w.match(/^([\p{L}-]+)([,;:]?)$/u); return p && (ABBREVIATIONS[p[1]] || (/s$/.test(p[1]) && ABBREVIATIONS[p[1].slice(0, -1)])) ? (ABBREVIATIONS[p[1]] || ABBREVIATIONS[p[1].slice(0, -1)]) + p[2] : w; }).join(' ');
   }
@@ -320,6 +346,10 @@
     if (m.patentNumber) return 'patent';
     if (m.number && /Report|Paper/i.test(m.number)) return 'report';
     if (/^In\s+.+?\(Eds?\.\),/i.test(source)) return /Proceedings|\bProc\./i.test(source) ? 'conference' : 'book-chapter';
+    // Tanpa editor: "In Proc. … (pp. 55–60)." atau "In Proceedings of …" adalah prosiding;
+    // "In Judul buku (pp. x–y)." adalah bab buku. Selain itu entri kamus/ensiklopedia.
+    if (/^In\s+/i.test(source) && /^In\s+(?:the\s+)?(?:Proceedings\b|Proc\.)/i.test(source)) return 'conference';
+    if (/^In\s+.+?\((?:[^()]*,\s*)?pp\.\s*[^()]+\)/i.test(source)) return 'book-chapter';
     if (/^In\s+/i.test(source)) return 'dictionary-entry';
     if (/\b(?:arXiv|PsyArXiv|bioRxiv|medRxiv|SocArXiv|OSF Preprints)\b/i.test(source)) return 'preprint';
     if (/^ERIC\b/.test(source)) return 'report';
@@ -413,7 +443,10 @@
       var ch = m.source.match(/^In\s+(?:(.+?)\s+\((Eds?\.)\),\s*)?(.+)$/i);
       if (ch) {
         m.editor = ch[1] || null; m.editorIsPlural = ch[2] === 'Eds.';
-        var cp = splitSentence(ch[3]), bookPart = cp[0]; m.publisher = cp[1] || null;
+        // Judul prosiding bisa penuh singkatan ("Proc. Int. Conf."): bila ada blok "(pp. …)",
+        // potong tepat setelah blok itu agar titik singkatan tidak dianggap akhir judul.
+        var pgBlock = ch[3].match(/^(.+?\((?:[^()]*,\s*)?pp\.\s*[^()]+\))\.?\s*(.*)$/i);
+        var cp = pgBlock ? [pgBlock[1], clean(pgBlock[2]).replace(/\.$/, '')] : splitSentence(ch[3]), bookPart = cp[0]; m.publisher = cp[1] || null;
         var cd = bookPart.match(/\s*\(([^()]*)\)\s*$/);
         if (cd) {
           bookPart = bookPart.slice(0, cd.index); m.containerDetails = cd[1];
@@ -504,8 +537,25 @@
       m.volume = null; m.issue = null;
     }
     m.ieeeContainerVersion = 1;
-    m.abbreviatedSource = /\b(?:J\.|Trans\.|Int\.|Comput\.|Proc\.|Conf\.|Annu\.|Assoc\.)/.test(m.journal);
+    m.abbreviatedSource = looksAbbreviated(m.journal);
     return true;
+  }
+  // Halaman web IEEE: Penulis, "Judul," Situs, Tanggal. Accessed: Tgl. [Online]. Available: URL
+  // Ekor setelah judul dibaca ulang: tanggal akses BUKAN tanggal terbit (tanpa tanggal terbit → n.d.).
+  function parseIEEEWeb(tail, m) {
+    var t = String(tail || '');
+    var acc = t.match(/(?:\bAccessed:?\s*|\(\s*accessed\s+)([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\.?\s+\d{4})\s*\)?\.?/i);
+    if (acc) { m.accessed = apaDate(acc[1].replace(/,?\s+(\d{4})$/, ', $1')); t = t.replace(acc[0], ' '); }
+    t = t.replace(/\[Online\]\.?\s*(?:Available:?)?/gi, ' ').replace(/\bAvailable:?/gi, ' ').replace(/https?:\/\/\S+/g, ' ');
+    t = clean(t.replace(/\s+/g, ' ').replace(/(?:\s*[.,]\s*)+$/, ''));
+    var dm = t.match(/(?:^|,\s*)((?:[A-Za-z]{3,9}\.?\s+(?:\d{1,2},?\s+)?)?((?:19|20)\d{2}))$/);
+    var site = dm ? clean(t.slice(0, dm.index)) : t;
+    if (dm) { m.year = dm[2]; m.publicationDate = /[A-Za-z]/.test(dm[1]) ? dm[1].replace(/,?\s+(\d{4})$/, ', $1') : null; }
+    else { m.year = 'n.d.'; m.publicationDate = null; if (m.accessed) m.retrievalRequired = true; }
+    m.source = site && !/^\d/.test(site) ? site : null;
+    m.journal = null; m.volume = null; m.issue = null; m.pages = null;
+    m.type = 'webpage';
+    return m;
   }
   function parseIEEE(raw, m) {
     // External IEEE has no archive of omitted facts. Read what is present and flag the
@@ -539,6 +589,7 @@
         m.containerDetails = [m.edition, m.pages ? 'pp. ' + m.pages : null].filter(Boolean).join(', ');
       }
       if (!m.editor) parseIEEEContainer(tail, m);
+      if (/^(?:website|webpage|unknown)$/.test(m.type || '') && !/^in\s+/i.test(tail) && (m.url || /\[Online\]|\bAccessed\b/i.test(tail))) parseIEEEWeb(tail, m);
     } else {
       var person = "(?:(?:\\p{Lu}\\.(?:-\\p{Lu}\\.)?)\\s*)+[\\p{L}][\\p{L}'’\\-]*(?:\\s+(?!and\\b)[\\p{L}][\\p{L}'’\\-]*)*";
       var authors = new RegExp('^(' + person + '(?:,\\s*' + person + ')*(?:,?\\s+and\\s+' + person + ')?)(?:,\\s*(Eds?)\\.)?,\\s+(.+)$', 'u').exec(rest);
@@ -556,7 +607,7 @@
     if (m.publisher) m.source = m.publisher;
     if (m.type === 'preprint') m.source = m.repository || 'arXiv';
     m.date = m.publicationDate ? apaDate(m.publicationDate) : (m.year || 'n.d.');
-    if (m.journal && /\b(?:J\.|Trans\.|Int\.|Comput\.|Proc\.|Conf\.)/.test(m.journal)) m.abbreviatedSource = true;
+    if (m.journal && CONTAINER_TYPES.test(m.type || '') && looksAbbreviated(m.journal)) m.abbreviatedSource = true;
     normalizePeriodical(m);
     return m;
   }
@@ -574,7 +625,7 @@
     if (target === 'ieee') {
       if ((BOOK_TYPES.test(m.type) || /^(?:book-chapter|report|brochure|fact-sheet|press-release|white-paper|ethics-code|thesis)$/.test(m.type)) && !m.place) notes.push('Lokasi penerbit/institusi tidak tersedia. Lengkapi dari sumber asli untuk IEEE.');
       if ((m.type === 'conference' || m.type === 'dictionary-entry') && m.publisher && !m.place) notes.push('Lokasi penerbit prosiding/kamus belum tersedia. Lengkapi dari sumber asli untuk IEEE.');
-      if (m.type === 'journal-article' && m.journal && !m.journalAbbreviation && !JOURNALS[m.journal] && /\s/.test(m.journal) && !m.abbreviatedSource) notes.push('Singkatan jurnal dibentuk dari daftar kata IEEE; periksa singkatan resmi terbitan bila tersedia.');
+      if (m.type === 'journal-article' && m.journal && !m.journalAbbreviation && !JOURNALS[m.journal] && /\s/.test(m.journal) && !m.abbreviatedSource && !looksAbbreviated(m.journal)) notes.push('Singkatan jurnal dibentuk dari daftar kata IEEE; periksa singkatan resmi terbitan bila tersedia.');
       if ((m.type === 'webpage' || m.type === 'social-media' || m.type === 'video') && !m.accessed) notes.push('Tanggal akses belum tersedia. Isi tanggal saat sumber benar-benar diakses untuk IEEE.');
       if (m.type === 'patent' && !/\d{4},\s*\w+\s+\d+/.test(m.date || '')) notes.push('Paten memerlukan tanggal pemberian (issued date), termasuk hari; periksa sumber asli.');
       if (/^(?:film|tv-series|tv-episode|podcast|podcast-episode|radio-broadcast|artwork|musical-score|course)$/.test(m.type)) notes.push('IEEE tidak memberi templat khusus untuk subjenis media ini; adaptasi bibliografi memerlukan tinjauan editorial.');
@@ -732,7 +783,7 @@
       }
     }
     if (m.publisher) m.source = m.publisher;
-    if (m.journal && /\b(?:J\.|Trans\.|Int\.|Comput\.|Proc\.)/.test(m.journal)) m.abbreviatedSource = true;
+    if (m.journal && CONTAINER_TYPES.test(m.type || '') && looksAbbreviated(m.journal)) m.abbreviatedSource = true;
     if (/^(?:mla9|chicago)$/.test(styleId)) m.notes.push('Nama depan lengkap dan sentence case tidak dapat dipulihkan dari inisial atau title case saja; periksa sumber asli bila gaya tujuan memerlukannya.');
     return m;
   }

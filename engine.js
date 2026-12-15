@@ -684,9 +684,20 @@ function looksLikePlausibleAuthorStart(authorPart) {
   return /^[\p{Lu}\p{Lo}]/u.test(stripped);
 }
 
+// Kata pengantar sitasi di dalam kurung — "(see Davis, 1989)", "(e.g., Garcia et al., 2022)",
+// "(lihat Sari, 2021)". Tanpa ini sitasinya tidak terbaca sama sekali: tidak divalidasi,
+// tidak ditautkan, dan tertinggal dalam gaya lama saat dikonversi.
+var CITATION_SIGNAL_RE = /^(?:see\s+also|see|cf\.|e\.g\.,?|i\.e\.,?|for\s+example,?|for\s+instance,?|as\s+cited\s+in|lihat\s+juga|lihat|bandingkan|mis\.,?|misalnya,?|contohnya,?|sebagaimana\s+dikutip\s+dalam)\s+/i;
+
 function parseSingleAuthorDate(text) {
   text = text.trim();
   if (!text) return null;
+  var signalPrefix = null;
+  var signal = text.match(CITATION_SIGNAL_RE);
+  if (signal && /^[\p{Lu}\p{Lo}]/u.test(text.slice(signal[0].length))) {
+    signalPrefix = signal[0].trim();
+    text = text.slice(signal[0].length);
+  }
   // A complete calendar date inside parentheses is normally metadata for a letter, approval,
   // regulation, meeting, interview, etc. -- not an academic author-date citation.  Without
   // this guard, strings such as "(Letter No. 123/ABC, July 25, 2025)" are parsed with
@@ -731,11 +742,11 @@ function parseSingleAuthorDate(text) {
   var firstAuthor = authors[0] || null;
 
   if (years.length > 1) {
-    return years.map(function(y) {
-      return { raw: text, authors: authors, authorCount: authorCount, year: y, pageInfo: null, hasEtAl: hasEtAl, firstAuthor: firstAuthor, usedAmp: usedAmp, usedAnd: usedAnd, groupedSameAuthor: true };
+    return years.map(function(y, i) {
+      return { raw: text, authors: authors, authorCount: authorCount, year: y, pageInfo: null, hasEtAl: hasEtAl, firstAuthor: firstAuthor, usedAmp: usedAmp, usedAnd: usedAnd, groupedSameAuthor: true, signalPrefix: i === 0 ? signalPrefix : null };
     });
   }
-  return { raw: text, authors: authors, authorCount: authorCount, year: year, pageInfo: pageInfo, hasEtAl: hasEtAl, firstAuthor: firstAuthor, usedAmp: usedAmp, usedAnd: usedAnd };
+  return { raw: text, authors: authors, authorCount: authorCount, year: year, pageInfo: pageInfo, hasEtAl: hasEtAl, firstAuthor: firstAuthor, usedAmp: usedAmp, usedAnd: usedAnd, signalPrefix: signalPrefix };
 }
 
 var MONTH_NAME_SOURCE = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember|Spring|Summer|Fall|Autumn|Winter)';
@@ -1973,7 +1984,16 @@ function formatApa7CitationForReference(ref, styleId, plan, narrative, pageInfo,
 
   var year = plan && plan.assignedYear ? plan.assignedYear : ref.year;
   if (narrative) return authorText + ' (' + year + ')';
-  var locator = pageInfo ? ', ' + (/^pp?\./i.test(pageInfo) ? pageInfo : 'p. ' + pageInfo) : '';
+  // "p." hanya untuk nomor halaman; rentang memakai "pp."; penanda lain (Figure 2, Chapter 3,
+  // para. 4, 01:15) ditulis apa adanya — bukan "p. Figure 2".
+  var locator = '';
+  if (pageInfo) {
+    var pi = String(pageInfo).trim();
+    if (/^pp?\./i.test(pi)) locator = pi;
+    else if (/^(?:[A-Za-z]?\d+|[ivxlcdm]+)(?:\s*[–-]\s*(?:[A-Za-z]?\d+|[ivxlcdm]+))?$/i.test(pi)) locator = (/[–-]/.test(pi) ? 'pp. ' : 'p. ') + pi;
+    else locator = pi;
+    locator = ', ' + locator;
+  }
   return '(' + authorText + ', ' + year + locator + ')';
 }
 
@@ -3928,11 +3948,31 @@ function checkReferenceFormatting(richLines, references, styleId) {
   return issues;
 }
 
+// fetch dengan batas waktu: koneksi yang macet ditolak sebagai 'network_error' alih-alih menggantung.
+var CROSSREF_TIMEOUT_MS = 20000;
+function fetchWithTimeout(url, init, timeoutMs) {
+  var ms = timeoutMs || CROSSREF_TIMEOUT_MS;
+  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var opts = {};
+  Object.keys(init || {}).forEach(function(k) { opts[k] = init[k]; });
+  if (ctrl) opts.signal = ctrl.signal;
+  var timer;
+  var timeout = new Promise(function(_, reject) {
+    timer = setTimeout(function() {
+      if (ctrl) { try { ctrl.abort(); } catch (e) { /* abaikan */ } }
+      reject(new Error('CrossRef tidak menjawab dalam ' + Math.round(ms / 1000) + ' detik'));
+    }, ms);
+  });
+  return Promise.race([fetch(url, opts), timeout]).then(
+    function(r) { clearTimeout(timer); return r; },
+    function(e) { clearTimeout(timer); throw e; });
+}
+
 var DOIChecker = {
   validateViaCrossRef: function(doi) {
     var url = 'https://api.crossref.org/works/' + encodeURIComponent(doi);
     try {
-      return fetch(url, { headers: { 'Accept': 'application/json' } })
+      return fetchWithTimeout(url, { headers: { 'Accept': 'application/json' } })
         .then(function(response) {
           if (response.status === 404) return { exists: false, status: 'not_found', data: null };
           if (!response.ok) return { exists: false, status: 'error', data: null, message: 'HTTP ' + response.status };
@@ -3974,7 +4014,7 @@ var DOIChecker = {
     if (!q.trim()) return Promise.resolve({ status: 'error', candidates: [], message: 'Tidak ada judul/penulis/tahun untuk dicari.' });
     var url = 'https://api.crossref.org/works?query.bibliographic=' + encodeURIComponent(q) + '&rows=5';
     try {
-      return fetch(url, { headers: { 'Accept': 'application/json' } })
+      return fetchWithTimeout(url, { headers: { 'Accept': 'application/json' } })
         .then(function(response) {
           if (!response.ok) return { status: 'error', candidates: [], message: 'HTTP ' + response.status };
           return response.json().then(function(json) {

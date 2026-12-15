@@ -129,7 +129,9 @@ test('rentang halaman: start 5 + 3 halaman = 5–7, tertulis 5-8 → salah & tan
 var FIX = path.join(__dirname, 'fixtures');
 function sample(name) {
   var f = path.join(FIX, name);
-  if (!fs.existsSync(f)) return null;
+  // Fixture naskah asli tidak ikut di repo (lihat .gitignore): kembalikan Promise berisi null
+  // supaya tes melewatinya, bukan gagal karena `null.then`.
+  if (!fs.existsSync(f)) return Promise.resolve(null);
   return JSZip.loadAsync(fs.readFileSync(f)).then(DR.partsFromZip).then(DR.read);
 }
 test('contoh NEP (tabel halaman 1, How to cite di tabel): semua sesuai', function () {

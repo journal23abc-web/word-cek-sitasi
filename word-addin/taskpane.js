@@ -218,11 +218,15 @@
 
   // ---------- cek metadata online (CrossRef) ----------
   // Hasil disimpan per (gaya|teks referensi) supaya tidak diulang saat dokumen diedit.
+  // Hasil gagal (jaringan putus, CrossRef sibuk) tidak disimpan permanen: dicoba lagi pada
+  // pemeriksaan berikutnya setelah ONLINE_RETRY_MS, jadi status "error" tidak menempel terus.
+  var ONLINE_RETRY_MS = 30000;
+  function onlineNeedsRun(rec) { return !rec || (rec.status === 'error' && Date.now() >= (rec.retryAt || 0)); }
   function runOnline() {
     if (!state.result || !settings.online) { renderSummary(); renderMeta(); return; }
     var run = ++state.onlineRun;
     var refs = state.result.references, styleId = state.styleId, st = state.st;
-    var queue = refs.filter(function (r) { return !state.online[styleId + '|' + r.raw]; });
+    var queue = refs.filter(function (r) { return onlineNeedsRun(state.online[styleId + '|' + r.raw]); });
     state.onlineTotal = refs.length; state.onlineDone = refs.length - queue.length;
     renderSummary(); renderMeta();
     var workers = [0, 1, 2].map(function () {
@@ -230,9 +234,11 @@
         if (run !== state.onlineRun || !queue.length) return Promise.resolve();
         var ref = queue.shift();
         return AC.checkMetadata(st, styleId, ref).then(function (rec) {
-          state.online[styleId + '|' + ref.raw] = rec || { status: 'none' };
+          rec = rec || { status: 'none' };
+          if (rec.status === 'error') rec.retryAt = Date.now() + ONLINE_RETRY_MS;
+          state.online[styleId + '|' + ref.raw] = rec;
         }).catch(function (e) {
-          state.online[styleId + '|' + ref.raw] = { status: 'error', note: errMsg(e) };
+          state.online[styleId + '|' + ref.raw] = { status: 'error', note: errMsg(e), retryAt: Date.now() + ONLINE_RETRY_MS };
         }).then(function () {
           if (run !== state.onlineRun) return;
           state.onlineDone++;
@@ -1758,6 +1764,11 @@
       rpMode = caps.comments ? 'inplace' : rpMode;
       document.querySelector('input[name=rpMode][value=copy]').disabled = true;
       $('rpCopyNote').textContent = 'Word ini tidak mengizinkan add-in membaca file .docx (mis. Word di web) — pakai "Dokumen ini".';
+    }
+    if (!caps.comments && !canCopy) {
+      // Kedua cara tidak tersedia: jangan biarkan tombol aktif lalu gagal saat diklik.
+      $('btnReportApply').disabled = true;
+      $('rpCopyNote').textContent = 'Word ini belum mendukung laporan komentar (butuh API komentar atau akses file .docx). Perbarui Word ke Microsoft 365 / Word 2021.';
     }
     document.querySelector('input[name=rpMode][value=' + rpMode + ']').checked = true;
     syncReportMode();

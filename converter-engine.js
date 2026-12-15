@@ -189,6 +189,13 @@
     return joinList(surnames.slice(0, Math.max(1, Math.min(surnames.length, count))), sep);
   }
 
+  // Kata pengantar sitasi ("see", "e.g.,", "lihat") ikut dibawa ke gaya tujuan:
+  // "(see Davis, 1989)" → "see [3]" (IEEE) dan "[3]" dengan pengantar → "(see Davis, 1989)".
+  function withSignal(prefix, rendered) {
+    if (!prefix || !rendered) return rendered;
+    return rendered.charAt(0) === '(' ? '(' + prefix + ' ' + rendered.slice(1) : prefix + ' ' + rendered;
+  }
+
   function formatLocator(value, targetStyleId) {
     var s = String(value || '').trim().replace(/^pp?\.\s*/i, '');
     var labels = [ [/^(?:Ch\.|Chapter)\s+/i, 'Chapter ', 'Ch. '], [/^(?:Sect\.|Section)\s+/i, 'Section ', 'Sect. '], [/^(?:Fig\.|Figure)\s+/i, 'Figure ', 'Fig. '] ];
@@ -207,7 +214,7 @@
     var year = ref.citationYear || ref.year || 'n.d.';
     var isChicago = targetStyleId === 'chicago';
     if (mode === 'narrative') {
-      var tailN = pageInfo ? ', ' + (targetStyleId === 'apa7' ? (/[-–]/.test(pageInfo) ? 'pp. ' : 'p. ') : '') + pageInfo : '';
+      var tailN = pageInfo ? ', ' + (targetStyleId === 'apa7' ? formatLocator(pageInfo, targetStyleId) : pageInfo) : '';
       return name + ' (' + year + tailN + ')';
     }
     if (isChicago) { // Chicago author-date parenthetical: (Author Year, page) — no comma before year
@@ -815,7 +822,7 @@
               register(res.ref);
               linkTargets.push({ text: c.raw, ref: res.ref });
               var pg = normalizePageInfo(p.pageInfo);
-              replacement = renderForTarget([res.ref], sourceStyleId, targetStyleId, 'parenthetical', { pageInfo: pg, page: pg }, numberOf, null);
+              replacement = withSignal(p.signalPrefix, renderForTarget([res.ref], sourceStyleId, targetStyleId, 'parenthetical', { pageInfo: pg, page: pg }, numberOf, null));
               matched = true;
             } else {
               note = res.status === 'ambiguous' ? mismatchNote + 'Sitasi ambigu (beberapa referensi cocok) — tidak diubah, cek manual.' : mismatchNote + 'Tidak ditemukan referensi yang cocok — tidak diubah.';
@@ -830,7 +837,17 @@
             if (ok && refs.length > 0) {
               refs.forEach(register);
               refs.forEach(function(ref, i) { linkTargets.push({ text: c.parts[i].raw, ref: ref }); });
-              if (c.parts.some(function(part) { return part.pageInfo; })) {
+              var targetFamily = STYLES[targetStyleId].family;
+              if (c.parts.some(function(part) { return part.signalPrefix; }) && (targetFamily === 'numeric' || targetFamily === 'author-date')) {
+                // Ada kata pengantar ("see also", "e.g.,"): urutan asli dipertahankan supaya
+                // tiap kata pengantar tetap menempel pada sumber yang dimaksud.
+                var items = refs.map(function(ref, i) {
+                  var pgI = normalizePageInfo(c.parts[i].pageInfo);
+                  return withSignal(c.parts[i].signalPrefix, renderForTarget([ref], sourceStyleId, targetStyleId, 'parenthetical', { pageInfo: pgI, page: pgI }, numberOf, null));
+                });
+                replacement = targetFamily === 'numeric' ? items.join(', ')
+                  : '(' + items.map(function(x) { return x.replace(/^\(|\)$/g, ''); }).join('; ') + ')';
+              } else if (c.parts.some(function(part) { return part.pageInfo; })) {
                 var sourcePages = c.parts.map(function(part) { return normalizePageInfo(part.pageInfo); });
                 replacement = STYLES[targetStyleId].family === 'author-date'
                   ? renderForTarget(refs, sourceStyleId, targetStyleId, 'parenthetical', { pages: sourcePages }, numberOf, null)
