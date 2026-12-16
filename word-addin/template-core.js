@@ -366,7 +366,11 @@
     var out = {}, label = null;
     lines.forEach(function (ln) {
       if (/^\s*(article\s+history|riwayat\s+artikel|history)\s*:?\s*$/i.test(ln.text)) label = ln;
-      String(ln.text).split(/[;|\n\u000b]/).forEach(function (part0) {
+      // Beberapa label dalam satu baris ("Article History Received: … Revised: … Accepted: …"):
+      // dipisah sebelum setiap label yang diikuti titik dua.
+      var oneLine = String(ln.text).replace(/\s+(?=(?:received|submitted|revised|revision|accepted|published|available\s+online|diterima|direvisi|revisi|disetujui|diterbitkan)\s*(?:date|tanggal|on)?\s*[:：])/gi, '\n');
+      if (oneLine !== String(ln.text) && /^\s*(article\s+history|riwayat\s+artikel)\b/i.test(ln.text)) label = label || ln;
+      oneLine.split(/[;|\n\u000b]/).forEach(function (part0) {
         var part = clean(part0).replace(/^[(\[]+/, '').replace(/[)\]]+$/, '');
         var m = /^\s*([A-Za-z][A-Za-z ]{2,30}?)\s*(?:date|tanggal|on)?\s*[:：]\s*(.+?)\s*$/i.exec(part);
         if (!m) return;
@@ -447,6 +451,22 @@
     }
     if (A && P) gapCheck('hist:gap:pub', 'Accepted', 'Published', A, P, histLoc(I.published), hr.accToPubMinDays, hr.accToPubMaxDays, 'hari');
     else if (A && I.published && !P) out.push({ id: 'hist:read:published', group: 'history', status: 'bad', title: 'Tanggal Published tidak terbaca', detail: 'Tertulis "' + I.published.text + '". Gunakan pola seperti "30 August 2026" atau "2026-08-30".', location: histLoc(I.published) });
+    // Tanggal akses sumber (accessed/retrieved/diakses) setelah Accepted: naskah diubah atau
+    // rujukannya ditambah sesudah diterima — atau tanggalnya salah ketik.
+    if (A) {
+      var late = [], seenAcc = {};
+      body.forEach(function (p, i) {
+        var re = /\b(?:accessed|retrieved|diakses)(?:\s+(?:on|pada))?\s*:?\s+((?:\d{1,2}\s+)?[A-Za-z]+\.?\s+(?:\d{1,2},?\s+)?\d{4})/gi, mm;
+        while ((mm = re.exec(String(p.text || '')))) {
+          var dd = parseDate(mm[1]);
+          if (!dd || dd.invalid || dd.t == null || dd.t <= A.t || seenAcc[mm[1]]) continue;
+          seenAcc[mm[1]] = 1; late.push({ text: mm[1], date: dd, index: i, para: p.text });
+        }
+      });
+      if (late.length) out.push({ id: 'hist:access-after', group: 'history', status: 'warn', title: 'Tanggal akses sumber setelah Accepted',
+        detail: late.slice(0, 4).map(function (x) { return fmtDate(x.date); }).join(', ') + (late.length > 4 ? ' (+' + (late.length - 4) + ')' : '') + ' — sesudah Accepted ' + fmtDate(A) + '. Bila naskah memang diperbarui sesudah diterima, sesuaikan Article History; bila bukan, periksa tanggal aksesnya.',
+        location: { story: 'body', index: late[0].index, text: late[0].para } });
+    }
     var issue = issueInfo(model);
     if (A && issue && issue.year) {
       var endT = Date.UTC(+issue.year, issue.month || 12, 0);

@@ -1048,6 +1048,9 @@
         } else { rest = ''; connector = ''; }
         var prefix = '';
         if (targetStyle.family === 'numeric') prefix = targetStyle.refPrefix === 'bracket' ? '[' + (idx + 1) + '] ' : (idx + 1) + '. ';
+        // APA 7: penulis selalu diakhiri titik sebelum "(Tahun)." — termasuk penulis lembaga
+        // ("VC Garage. (2026).") yang namanya tidak berakhiran inisial.
+        if (targetStyleId === 'apa7' && /^\(/.test(rest) && authorPart && !/\.$/.test(authorPart)) authorPart += '.';
         line = prefix + authorPart + connector + rest;
       }
       var model = JSON.parse(JSON.stringify(ref.bibliography));
@@ -1106,7 +1109,9 @@
     var style = STYLES[targetStyleId];
     if (ref.isInstitutional) {
       var institutions = canonicalAuthorsFromRef(ref, sourceStyleId).map(function(a) { return a.last; });
-      if (institutions.length === 2 && targetStyleId === 'apa7') return institutions[0] + ', & ' + institutions[1];
+      // Dua lembaga: koma sebelum & tidak wajib. Bentuk "Lembaga A & Lembaga B" yang sudah
+      // tertulis di sumber APA dipertahankan agar tidak muncul saran yang tidak perlu.
+      if (institutions.length === 2 && targetStyleId === 'apa7') return institutions[0] + (sourceStyleId === 'apa7' && String(ref.raw || '').indexOf(institutions[0] + ' & ') === 0 ? ' & ' : ', & ') + institutions[1];
       return joinList(institutions, targetStyleId === 'apa7' ? '&' : 'and');
     }
 

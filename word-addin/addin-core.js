@@ -68,11 +68,11 @@
   }
   function norm(s) { return String(s || '').replace(/[\s ]+/g, ' ').trim(); }
 
-  // paragraphs: [{ text, listString?, isListItem?, inTable? }]
+  // paragraphs: [{ text, listString?, isListItem?, inTable?, links?: [{ text, href }] }]
   function structure(paragraphs) {
     var paras = (paragraphs || []).map(function (p, i) {
       var o = typeof p === 'string' ? { text: p } : p;
-      return { index: i, text: cleanText(o.text), listString: o.listString || '', isListItem: !!o.isListItem, inTable: !!o.inTable };
+      return { index: i, text: cleanText(o.text), listString: o.listString || '', isListItem: !!o.isListItem, inTable: !!o.inTable, links: Array.isArray(o.links) ? o.links : null };
     });
     var headingIndex = -1;
     for (var i = paras.length - 1; i >= 0; i--) {
@@ -107,7 +107,7 @@
         // ditambahkan di depan agar mesin IEEE tetap mengenali nomornya.
         if (p.isListItem && /^\[?\d{1,4}[\].)]?$/.test(ls)) label = (/^\d+$/.test(ls) ? '[' + ls + ']' : ls.replace(/\)$/, '.')) + ' ';
         var body = p.text.replace(/^\s+/, '');
-        refs.push({ paraIndex: k, label: label, labelFromList: !!label, leading: p.text.length - body.length, line: (label + body).replace(/\s+$/, ''), text: p.text });
+        refs.push({ paraIndex: k, label: label, labelFromList: !!label, leading: p.text.length - body.length, line: (label + body).replace(/\s+$/, ''), text: p.text, links: Array.isArray(p.links) ? p.links : null });
       }
     }
     var refText = refs.map(function (r) { return r.line; }).join('\n');
@@ -151,11 +151,18 @@
     return out;
   }
 
+  function doiOf(t) {
+    var s = String(t || ''); try { s = decodeURIComponent(s); } catch (e) {}
+    var m = s.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').match(/\b10\.\d{4,9}\/[^\s<>"]+/);
+    return m ? m[0].replace(/[.,;)\]]+$/, '').toLowerCase() : null;
+  }
+  var INVISIBLE_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
+  function visible(s) { return norm(String(s || '').replace(INVISIBLE_RE, '')); }
   function refIndexOfRaw(st, raw) {
-    var n = norm(raw);
-    for (var i = 0; i < st.refs.length; i++) if (norm(st.refs[i].line) === n) return i;
+    var n = visible(raw);
+    for (var i = 0; i < st.refs.length; i++) if (visible(st.refs[i].line) === n) return i;
     for (var k = 0; k < st.refs.length; k++) {
-      var l = norm(st.refs[k].line);
+      var l = visible(st.refs[k].line);
       if (l && (n.indexOf(l) === 0 || l.indexOf(n) === 0)) return k;
     }
     return -1;
@@ -389,6 +396,18 @@
       docLevel.push(issue);
     });
 
+    // Tautan DOI yang teksnya berbeda dengan alamat tujuannya (hyperlink Word): pembaca
+    // melihat satu DOI, tetapi klik membuka DOI lain. Hanya bisa dicek bila hyperlink ikut dibaca.
+    st.refs.forEach(function (r, idx) {
+      (r.links || []).forEach(function (lk) {
+        var shown = doiOf(lk && lk.text), target = doiOf(lk && lk.href);
+        if (!shown || !target || shown === target) return;
+        var c = refCard(idx); c.severity = 'error';
+        if (!c.reasons.some(function (x) { return /DOI berbeda dengan tautannya/.test(x.title); })) c.reasons.push({ title: 'Teks DOI berbeda dengan tautannya', severity: 'error', sourceUrl: null,
+          description: 'Teks DOI "' + shown + '" mengarah ke tautan DOI lain ("' + target + '"). Pastikan DOI yang benar dari situs penerbit, lalu samakan teks dan alamat tautannya.' });
+      });
+    });
+
     // Normalisasi satu-gaya → saran per entri referensi (teks lengkap, dengan cetak miring).
     var normalized = safeConvert(usableState(st, styleId).st, styleId, styleId);
     var sortOrder = null, italicPlan = [];
@@ -402,6 +421,11 @@
         var runs = relabelRuns(rl.runs || [{ text: rl.line, italic: false }], newLabel);
         var current = r.labelFromList ? r.line.replace(LABEL_RE, '') : r.line;
         runs = keepQuotes(styleId, runs, current);
+        if (INVISIBLE_RE.test(current)) {
+          var ic = refCard(idx); ic.severity = 'error';
+          if (!ic.reasons.some(function (x) { return /tak terlihat/.test(x.title); })) ic.reasons.push({ title: 'Karakter tak terlihat di referensi', description: 'Entri ini memuat spasi lebar-nol atau karakter tak terlihat lain (sering terbawa saat menyalin DOI/URL). Karakter itu memutus tautan DOI. Terapkan saran ini atau ketik ulang DOI/URL-nya.', sourceUrl: null, severity: 'error' });
+        }
+        INVISIBLE_RE.lastIndex = 0;
         var replacementText = runsText(runs);
         if (norm(replacementText) === norm(current)) {
           // Teks sudah benar → periksa cetak miring langsung di Word (bridge.checkItalics).
@@ -425,7 +449,19 @@
         var lost = lostTokens(current, replacementText);
         // Penerbit yang sama dengan kelompok penulis (APA 7 §9.25) memang dihapus: nama itu
         // tetap ada sebagai penulis, jadi tidak ada informasi yang hilang.
-        var dupOrg = current.match(/^([^().]+?)\.\s*\(\d{4}[a-z]?\)\..*\.\s+([^.]+?)\.?(?:\s+https?:\/\/\S+)?\s*$/);
+        // Kota terbit ("Geneva: Penerbit") juga memang dihapus di APA 7, begitu pula catatan
+        // "(accessed …)" yang ditulis ulang menjadi "Retrieved …, from".
+        var core = current.replace(/\s+https?:\/\/\S+?[.,]?\s*(?:\(?\s*(?:accessed|diakses)[^()]*\)?\s*\.?)?\s*$/i, '');
+        var place = null, placeRe = /\.\s+([\p{Lu}][\p{L}'’.-]*(?:[ ,]+[\p{Lu}][\p{L}'’.-]*){0,3}):\s+(?=[\p{Lu}])/gu, pm;
+        while (styleId === 'apa7' && (pm = placeRe.exec(core))) {
+          if (replacementText.indexOf(pm[1] + ':') < 0) { place = pm; break; }
+        }
+        if (lost.length && place) {
+          var placeTokens = place[1].toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+          lost = lost.filter(function (t) { return placeTokens.indexOf(t) < 0 || replacementText.toLowerCase().indexOf(t) >= 0; });
+          core = core.replace(place[0], '. ');
+        }
+        var dupOrg = core.match(/^([^()]+?)\.\s*\((?:\d{4}[a-z]?|n\.d\.)\)\..*\.\s+([^.]+?)\.?\s*$/);
         if (lost.length && dupOrg && dupOrg[1].trim().toLowerCase() === dupOrg[2].trim().toLowerCase() && replacementText.toLowerCase().indexOf(dupOrg[1].trim().toLowerCase()) === 0) {
           var orgTokens = dupOrg[1].toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
           lost = lost.filter(function (t) { return orgTokens.indexOf(t) < 0; });

@@ -30,13 +30,36 @@
           if (p.isListItem) { var li = p.listItemOrNullObject; li.load('listString'); lists.push([i, li]); }
           return o;
         });
-        if (!lists.length) return out;
-        return ctx.sync().then(function () {
+        var withLists = !lists.length ? Promise.resolve(out) : ctx.sync().then(function () {
           lists.forEach(function (x) { if (!x[1].isNullObject) out[x[0]].listString = x[1].listString; });
           return out;
         }).catch(function () { return out; });
+        return withLists.then(function () { return readLinks(ctx, ps, out); });
       });
     });
+  }
+
+  // Alamat hyperlink pada paragraf yang memuat tautan/DOI (WordApi 1.3). Dipakai untuk
+  // memeriksa teks DOI yang berbeda dengan alamat tujuannya. Gagal → diabaikan.
+  function readLinks(ctx, ps, out) {
+    if (!caps().api13) return out;
+    var queued = [];
+    try {
+      ps.items.forEach(function (p, i) {
+        if (!/https?:\/\/|\bdoi\b|10\.\d{4,}\//i.test(out[i].text || '')) return;
+        var hr = p.getRange('Whole').getHyperlinkRanges();
+        hr.load('items/text,items/hyperlink');
+        queued.push([i, hr]);
+      });
+    } catch (e) { return out; }
+    if (!queued.length) return out;
+    return ctx.sync().then(function () {
+      queued.forEach(function (x) {
+        var links = x[1].items.filter(function (r) { return r.hyperlink; }).map(function (r) { return { text: r.text, href: r.hyperlink }; });
+        if (links.length) out[x[0]].links = links;
+      });
+      return out;
+    }).catch(function () { return out; });
   }
 
   function loadParas(ctx) {

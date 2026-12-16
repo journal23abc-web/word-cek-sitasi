@@ -172,9 +172,24 @@ function matchTitleMentionReference(phrase, year, references) {
 // those can denote one organization and cannot safely be split from text alone.
 function splitInstitutionalAuthorList(str) {
   var s = (str || '').trim().replace(/\.\s*$/, '');
-  if (!/,\s*(?:&|and\b|dan\b)\s*/i.test(s)) return null;
+  if (!/,\s*(?:&|and\b|dan\b)\s*/i.test(s)) return pairedInstitutionalAuthors(s);
   var names = s.replace(/,\s*(?:&|and\b|dan\b)\s*/i, ', ').split(/\s*,\s*/).filter(Boolean);
   return names.length >= 2 && names.every(isInstitutionalAuthor) ? names : null;
+}
+
+// Dua lembaga tanpa koma: "United Nations Children's Fund & Pure Earth". Hanya dipecah bila
+// KEDUA sisi berupa nama lembaga beberapa kata (atau singkatan) — "Johnson & Johnson",
+// "Ministry of Environment and Forestry" tetap satu nama.
+function pairedInstitutionalAuthors(s) {
+  var m = String(s || '').match(/^(.+?)\s+(?:&|and|dan)\s+(.+)$/);
+  if (!m || /\s(?:&|and|dan)\s/.test(m[2])) return null;
+  var sides = [m[1].trim(), m[2].trim()];
+  var ok = sides.every(function(x) {
+    if (/,/.test(x) || !/^[\p{Lu}\p{Lo}]/u.test(x)) return false;
+    if (ACRONYM_PATTERN.test(x)) return true;
+    return x.split(/\s+/).length >= 2 && isInstitutionalAuthor(x) && !looksLikePersonalName(x);
+  });
+  return ok ? sides : null;
 }
 
 // extract "Full Name (ACR)" or "Full Name [ACR]" pairing from institutional citations
@@ -1516,7 +1531,9 @@ function looksLikeEmbeddedAuthorDateReference(rest) {
 
 function parseReferenceLine(line, styleId) {
   var style = STYLES[styleId];
-  var raw = line.trim();
+  // Spasi lebar-nol (sering terbawa saat menyalin DOI) memutus DOI/URL dan pencocokan;
+  // dibuang di sini, lalu dilaporkan oleh BE.validateReference dari teks aslinya.
+  var raw = String(line || '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
   if (!raw) return null;
 
   if (style.family === 'numeric') {
@@ -3406,6 +3423,10 @@ MultiFormatValidator.prototype.validateInstitutionalConsistency = function() {
       // even in the reference list — flagging these is unnecessary noise. Only flag acronyms
       // NOT in the known list, where a reader genuinely has no way to know what it stands for.
       if (fullName) return;
+      // Nama merek yang ditulis kapital semua ("MEDLATEC") dan juga muncul sebagai kata biasa
+      // di judul ("Bệnh viện Medlatec") adalah nama diri, bukan singkatan yang perlu dipanjangkan.
+      var nameWord = new RegExp('(^|[^\\p{L}])' + trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'iu');
+      if (r.title && nameWord.test(r.title.replace(new RegExp(trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), ''))) return;
       self.suggestions.push({
         title: 'Referensi institusi hanya berupa singkatan',
         description: 'Entri referensi "' + trimmedName + '" hanya berupa singkatan yang tidak saya kenali, jadi pembaca mungkin tidak tahu artinya. Pertimbangkan menuliskan nama lengkap institusinya. (Untuk singkatan yang sudah umum dikenal seperti OECD/WHO/IMF, ini biasanya tidak masalah dan tidak perlu diubah.)',

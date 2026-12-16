@@ -133,7 +133,9 @@
   }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   function clean(s) { return String(s || '').trim().replace(/^[.,;]\s*|\s*[.,;]$/g, '').trim(); }
-  function period(s) { return /[.!?]$/.test(s) ? s : s + '.'; }
+  // Catatan dalam kurung yang sudah berupa kalimat ("(Filed 8 October 2018; granted 2020.)")
+  // sudah berakhir titik; titik kedua menghasilkan ".).". "(Ed.)" tetap diberi titik.
+  function period(s) { return /[.!?]$/.test(s) || /\([^()]*\s[^()]*\s[^()]*[.!?]\)$/.test(s) ? s : s + '.'; }
   function initial(s) { return s.split(/\s+/).map(function(t) {
     if (/^(?:\p{Lu}\.){2,}$/u.test(t)) return t.match(/\p{Lu}/gu).join('. ') + '.';
     return t.split('-').map(function(p) { return p ? p[0].toUpperCase() + '.' : ''; }).join('-');
@@ -165,6 +167,8 @@
   }
   function apaDate(value) {
     var s = String(value || 'n.d.');
+    var dayFirst = s.match(/^(\d{1,2})\s+([A-Za-z.]{3,})\s+(\d{4})$/);
+    if (dayFirst) s = dayFirst[2] + ' ' + dayFirst[1] + ', ' + dayFirst[3];
     var m = s.match(/^([A-Za-z.]+)\s+(?:(\d+(?:[–-]\d+)?),?\s+)?(\d{4})$/);
     if (!m) return s;
     var i = APA_MONTHS.findIndex(function(x) { return x.slice(0, 3).toLowerCase() === m[1].slice(0, 3).toLowerCase(); });
@@ -195,6 +199,14 @@
     // the journal name / locator.
     var bareDoi = s.match(/[.,]?\s*\bdoi\s*:\s*10\.\d{4,}\/\S+?\.?\s*$/i);
     if (bareDoi) s = s.slice(0, bareDoi.index) + (/^[.]/.test(bareDoi[0]) ? '.' : '');
+    // "URL (accessed 8 December 2026)." / "URL. Accessed 8 December 2026." — tanggal akses
+    // gaya lain. APA 7 menulisnya "Retrieved Month D, YYYY, from URL".
+    var accessedTail = s.match(/\s+(https?:\/\/\S+?)[.,]?\s*\(?\s*(?:accessed|diakses)(?:\s+on)?:?\s+([^()]+?)\s*\)?\s*\.?\s*$/i);
+    if (accessedTail && /\d{4}/.test(accessedTail[2])) {
+      m.accessed = apaDate(accessedTail[2].replace(/,?\s+(\d{4})$/, ' $1')); m.retrievalRequired = true; m.accessedNonApa = accessedTail[0].slice(accessedTail[0].indexOf(accessedTail[1]) + accessedTail[1].length).trim();
+      if (!/^https?:\/\/(?:dx\.)?doi\.org\//i.test(accessedTail[1])) m.url = accessedTail[1];
+      return clean(s.slice(0, accessedTail.index));
+    }
     var link = s.match(/\s+(https?:\/\/\S+)\s*$/i);
     if (link) {
       var url = link[1];
@@ -250,7 +262,7 @@
       if (suffix) {
         model.volume = suffix[1]; model.issue = suffix[2] || null;
         var locator = suffix[4].replace(/\s*[-–]\s*/g, '–');
-        if (suffix[3] || /^e\d+/i.test(locator) || (!/[-–]/.test(locator) && locator.length >= 5)) { model.articleNumber = locator; model.pages = null; }
+        if (suffix[3] || /^e\d+/i.test(locator) || (!/[-–]/.test(locator) && locator.length >= 5) || isArticleIdentifier(locator, ref.doi, model.volume, model.issue)) { model.articleNumber = locator; model.pages = null; model.ambiguousLocator = false; }
         else { model.pages = locator; model.articleNumber = null; model.ambiguousLocator = !/[-–]/.test(locator); }
       }
     }
@@ -295,13 +307,21 @@
   // Penanda yang pasti nomor artikel, bukan halaman: kode berawalan huruf kecil ("pgae034",
   // "eadh1850", "e0251234"), atau angka yang sama dengan ekor DOI-nya (iScience 103364 →
   // 10.1016/j.isci.2021.103364). Halaman tunggal biasa tetap ambigu.
-  function isArticleIdentifier(locator, doi) {
+  function isArticleIdentifier(locator, doi, volume, issue) {
     if (!locator || /[–-]/.test(locator)) return false;
     if (/^[a-z]+\d+$/.test(locator)) return true;
     var d = String(doi || '').toLowerCase(), l = locator.toLowerCase();
     if (!d) return false;
     var esc = function(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
-    return new RegExp('[./]' + esc(l) + '$').test(d) || (/^e./.test(l) && new RegExp('[./]' + esc(l.slice(1)) + '$').test(d));
+    // "…/2291-8639-24-2026-372", "…_372": nomor artikel di ujung DOI setelah pemisah apa pun.
+    if (new RegExp('[./_-]' + esc(l) + '$').test(d) || (/^e./.test(l) && new RegExp('[./_-]' + esc(l.slice(1)) + '$').test(d))) return true;
+    // Pola MDPI: "10.3390/su15032259" = singkatan jurnal + volume + nomor (2 digit) + artikel.
+    var v = String(volume || ''), n = String(issue || '');
+    if (/^\d+$/.test(v) && /^\d+$/.test(n) && /^\d+$/.test(l)) {
+      var pad = n.length < 2 ? ('0' + n) : n;
+      return new RegExp('/[a-z]+' + v + pad + '0*' + esc(l) + '$').test(d);
+    }
+    return false;
   }
   function parseDetails(part, m) {
     var desc = part.match(/\s*\[([^\]]+)\]\s*$/);
@@ -362,8 +382,20 @@
     if (source) return 'book';
     return 'unknown';
   }
+  // Spasi lebar-nol, penyambung kata, BOM: tak terlihat di Word tetapi memutus DOI/URL
+  // ("https://doi.org/1\u200B0.1080/…" tidak bisa dibuka) dan pencocokan teks.
+  var INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/g;
+  function splitPublisherPlace(text) {
+    var t = String(text || '').trim().replace(/\.$/, '');
+    var pm = t.match(/^([\p{Lu}][\p{L}'’.-]+(?:\s+[\p{Lu}][\p{L}'’.-]+){0,3}(?:,\s*[\p{Lu}][\p{L}.]+(?:\s+[\p{Lu}][\p{L}.]+){0,2})?)\s*:\s+(\S.*)$/u);
+    if (!pm || /\d/.test(pm[1]) || /^(?:In|Dalam|Retrieved|Available|Accessed)\b/i.test(pm[1])) return null;
+    return { place: pm[1], publisher: pm[2] };
+  }
   function enrich(raw, styleId, seed, details, trusted) {
     var m = clone(seed), opt = details || {};
+    raw = String(raw || '');
+    if (INVISIBLE.test(raw)) { m.invisibleChars = true; raw = raw.replace(INVISIBLE, ''); }
+    INVISIBLE.lastIndex = 0;
     if (m.schema === 2) {
       // Repair archives made by the old parser, using their exact-bound original
       // IEEE reference. Do not reparse the author list: it can contain names that
@@ -398,7 +430,7 @@
     if (!m.ellipsis && !/et\s+al\./i.test(authorText)) m.authors = parseNames(authorText, 'apa7');
     if (allRoles.length > 1 && allRoles.length === m.authors.length) { m.authorRoles = allRoles; m.role = null; }
     // A title in the author position is not turned into an invented person's name.
-    if (!/,\s*(?:\p{Lu}\.)/u.test(authorText) && ((!CE.isInstitutionalAuthor(authorText.replace(/\.$/, '')) && /\s/.test(authorText)) || (opt.type === 'religious-work' && !m.role))) {
+    if (!/,\s*(?:\p{Lu}\.)/u.test(authorText) && ((!CE.isInstitutionalAuthor(authorText.replace(/\.$/, '')) && !(m.authors.length && m.authors.every(function(a) { return a.institutional; })) && /\s/.test(authorText)) || (opt.type === 'religious-work' && !m.role))) {
       m.noAuthor = true; m.authors = []; m.authorTitle = clean(authorText);
     }
     var body = raw.slice(date.index + date[0].length).trim();
@@ -431,7 +463,7 @@
         m.journal = j[1]; m.volume = j[2] || null; m.issue = j[3] || null;
         if (j[5]) {
           var locator = j[5].replace(/\s*[-–]\s*/g, '–');
-          if (j[4] || /^e\d+/i.test(locator) || isArticleIdentifier(locator, m.doi)) m.articleNumber = locator;
+          if (j[4] || /^e\d+/i.test(locator) || isArticleIdentifier(locator, m.doi, m.volume, m.issue)) { m.articleNumber = locator; m.ambiguousLocator = false; }
           else { m.pages = locator; m.ambiguousLocator = !/[–-]/.test(locator); }
         }
       } else {
@@ -469,6 +501,14 @@
       var series = splitSentence((m.source || '').replace(/^In /, ''));
       var producers = series[0].match(/^(.+?\((?:Executive Producers?|Producers?)\),\s*)(.+)$/);
       m.series = producers ? producers[2] : series[0]; m.producers = producers ? producers[1] : null; m.production = series[1];
+    }
+    // APA 7 (§9.29) tidak lagi mencantumkan kota terbit: "Geneva: World Health Organization"
+    // → "World Health Organization". Hanya bila bagian sebelum titik dua berbentuk nama tempat.
+    if (!PERIODICAL_TYPES.test(m.type || '')) {
+      ['publisher', 'source'].forEach(function(k) {
+        var pl = splitPublisherPlace(m[k]);
+        if (pl) { m.apaDroppedPlace = pl.place; m[k] = pl.publisher; }
+      });
     }
     if (m.completeAuthors) m.authorCount = m.authors.length;
     // Peraturan yang terbit di lembaran resmi (Official Journal of the EU, Federal Register,
@@ -828,6 +868,9 @@
     missing('title', 'Judul', m.title);
     // No-author works and n.d. are legitimate. Never require an invented author or date.
     if (!m.year && styleId !== 'mla9') add('missing-date', 'Tanggal sumber belum terbaca', 'Periksa tanggal terbit. Gunakan penanda tanpa tanggal sesuai gaya bila sumber memang tidak mencantumkannya.');
+    // Paten (APA 7 §10.13): Penemu. (Tahun). *Judul paten* (U.S. Patent No. 1,234,567). Kantor Paten. URL
+    if (styleId === 'apa7' && /\)\.\s*(?:[\p{Lu}][\p{L}.]*\s+){0,3}Patent\s+No\.?\s*[\d,]+\./u.test(raw))
+      add('patent-title', 'Paten tanpa judul', 'APA 7 (§10.13) menulis paten sebagai: Penemu. (Tahun). Judul paten (miring) (Negara Patent No. …). Kantor paten. URL. Di entri ini nomor paten berdiri di posisi judul; tambahkan judul patennya dari dokumen paten, lalu nomor paten dalam kurung sesudahnya.', 'suggestion', 'title');
     if (/https?:\/\/(?:dx\.)?doi\.org\/https?:\/\//i.test(raw)) add('doi-url', 'URL DOI berulang', 'Awalan https://doi.org/ tidak boleh diikuti URL DOI lain.', 'error', 'doi');
     if (m.doi && styleId === 'apa7' && !/https:\/\/doi\.org\/10\./i.test(raw)) add('doi-format', 'Format DOI APA 7', 'Tuliskan DOI sebagai URL https://doi.org/' + m.doi + '.', 'suggestion', 'doi');
     if (styleId === 'apa7' && m.authors.length === 1 && m.authors[0].institutional && !/^(?:journal-article|magazine-article|newspaper-article|legal)$/.test(type)) {
@@ -839,6 +882,9 @@
       if (sameName) add('publisher-same-as-author', 'Penerbit sama dengan penulis', 'APA 7 (§9.25): jika kelompok penulis juga penerbitnya, nama penerbit dihilangkan agar tidak ditulis dua kali.', 'suggestion', 'publisher');
       if (acronymOfPublisher) add('group-author-abbreviation', 'Singkatan kelompok penulis di daftar referensi', 'APA 7 (§9.11) menulis nama lengkap kelompok penulis di daftar referensi ("' + pubName + '"); singkatan "' + org + '" cukup dipakai di teks setelah diperkenalkan. Penerbit yang sama dengan penulis kemudian dihilangkan. Perubahan ini memengaruhi urutan alfabetis, jadi perbaiki manual.', 'suggestion', 'authors');
     }
+    if (m.invisibleChars) add('invisible-char', 'Karakter tak terlihat di referensi', 'Entri ini memuat spasi lebar-nol atau karakter tak terlihat lain (sering terbawa saat menyalin DOI/URL). Karakter itu memutus tautan DOI dan pencocokan teks. Terapkan saran ini atau ketik ulang DOI/URL-nya.', 'error', 'doi');
+    if (styleId === 'apa7' && m.apaDroppedPlace) add('publisher-location', 'Lokasi penerbit tidak dipakai di APA 7', 'APA 7 (§9.29) tidak lagi mencantumkan kota terbit. Hapus "' + m.apaDroppedPlace + ':" dan tulis nama penerbitnya saja.', 'suggestion', 'publisher');
+    if (styleId === 'apa7' && m.accessedNonApa) add('retrieval-format', 'Format tanggal akses belum APA 7', 'APA 7 menulis tanggal akses sebagai "Retrieved ' + (m.accessed || 'Month D, YYYY').replace(/^(\d{4}),\s*(.+)$/, '$2, $1') + ', from URL", dan hanya untuk halaman yang isinya memang berubah (mis. daftar harga). Untuk halaman yang isinya tetap, tanggal akses dihapus.', 'suggestion', 'url');
     if (BOOK_TYPES.test(type) || REPORT_TYPES.test(type)) {
       var sameOrgPossible = m.authors.length === 1 && m.authors[0].institutional && styleId === 'apa7';
       if (!sameOrgPossible) missing('publisher', 'Penerbit/institusi', m.publisher || m.source);
